@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>Scanner — Tienda la Esquina</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', sans-serif; }
+body { background: #1a1a2e; color: white; min-height: 100vh; }
+.top { background: #16213e; padding: 14px 16px; display: flex; align-items: center; gap: 10px; }
+.top h1 { font-size: 1rem; color: #e94560; }
+.top a { color: #aaa; font-size: .85rem; margin-left: auto; text-decoration: none; }
+.content { padding: 16px; max-width: 480px; margin: 0 auto; }
+.card { background: white; color: #333; border-radius: 12px; padding: 18px; margin-bottom: 14px; }
+.btn { width: 100%; padding: 14px; border: none; border-radius: 8px; font-size: 1rem; font-weight: 700; cursor: pointer; margin-top: 8px; }
+.btn-red { background: #e94560; color: white; }
+.btn-green { background: #27ae60; color: white; }
+.btn-blue { background: #2980b9; color: white; }
+.btn-gray { background: #95a5a6; color: white; }
+input, select { width: 100%; padding: 12px 14px; border: 1px solid #ddd; border-radius: 8px; font-size: 1rem; margin-top: 6px; margin-bottom: 10px; }
+label { font-size: .85rem; color: #666; font-weight: 600; }
+#video-wrap { position: relative; border-radius: 10px; overflow: hidden; background: #000; }
+video { width: 100%; display: block; border-radius: 10px; max-height: 260px; object-fit: cover; }
+#scan-line { position: absolute; left: 5%; right: 5%; height: 3px; background: #e94560; box-shadow: 0 0 8px #e94560; animation: scan 2s linear infinite; }
+@keyframes scan { 0%{top:10%} 50%{top:85%} 100%{top:10%} }
+.badge-new { background: #fff3cd; color: #856404; border-radius: 6px; padding: 4px 10px; font-size: .8rem; font-weight: 700; display: inline-block; margin-bottom: 8px; }
+.badge-found { background: #d5f5e3; color: #1e8449; border-radius: 6px; padding: 4px 10px; font-size: .8rem; font-weight: 700; display: inline-block; margin-bottom: 8px; }
+#status { text-align: center; padding: 10px; font-size: .88rem; color: #666; }
+.field-row { display: flex; gap: 10px; }
+.field-row > div { flex: 1; }
+#manual-row { display: flex; gap: 8px; margin-top: 8px; }
+#manual-row input { margin: 0; flex: 1; }
+#manual-row button { padding: 12px 16px; border: none; border-radius: 8px; background: #2980b9; color: white; font-weight: 700; cursor: pointer; white-space: nowrap; }
+</style>
+</head>
+<body>
+
+<div class="top">
+  <h1>&#128247; Scanner de Productos</h1>
+  <a href="Index.html">&#8592; Volver</a>
+</div>
+
+<div class="content">
+
+  <div class="card" style="display:flex;gap:8px;padding:12px;">
+    <button id="btn-modo-inventario" class="btn btn-green" style="flex:1;padding:10px;" onclick="setModo('inventario')">&#128230; Inventario</button>
+    <button id="btn-modo-cobro" class="btn btn-gray" style="flex:1;padding:10px;" onclick="setModo('cobro')">&#128722; Cobrar en laptop</button>
+  </div>
+
+  <div id="aviso-cobro" style="display:none;background:#fff3cd;border-radius:10px;padding:12px 16px;margin-bottom:10px;color:#856404;font-size:.88rem;">
+    &#128225; Modo cobro activo — escanea y el producto aparecera en el carrito de la laptop automaticamente.
+  </div>
+
+  <div class="card" id="card-scanner">
+    <div id="video-wrap">
+      <video id="video" autoplay muted playsinline></video>
+      <div id="scan-line"></div>
+    </div>
+    <div id="status">Iniciando camara...</div>
+    <div id="manual-row">
+      <input type="text" id="codigo-manual" placeholder="O escribe el codigo manualmente" inputmode="numeric">
+      <button onclick="buscarManual()">Buscar</button>
+    </div>
+    <button class="btn btn-blue" onclick="agregarSinCodigo()" style="margin-top:8px;">&#10133; Agregar producto sin codigo de barras</button>
+    <button class="btn btn-gray" onclick="toggleCamara()" id="btn-camara" style="margin-top:10px;">&#9209; Detener camara</button>
+  </div>
+
+  <div class="card" id="card-producto" style="display:none;">
+    <div id="prod-badge"></div>
+    <label>Codigo</label>
+    <input type="text" id="res-codigo" readonly style="background:#f8f9fa;">
+    <label>Nombre del producto *</label>
+    <input type="text" id="res-nombre" placeholder="Nombre del producto">
+    <div class="field-row">
+      <div>
+        <label>Stock</label>
+        <input type="number" id="res-stock" placeholder="0" min="0">
+      </div>
+      <div>
+        <label>Unidad</label>
+        <select id="res-unidad">
+          <option>Unidades</option><option>Tira</option><option>Fardos</option>
+          <option>Caja</option><option>Carton de huevos</option>
+          <option>Medio carton de huevos</option><option>Bolsa de pan</option><option>Dolares</option>
+        </select>
+      </div>
+    </div>
+    <label>Precio de venta $</label>
+    <input type="number" id="res-precio" placeholder="0.00" min="0" step="0.01">
+    <label>Categoria</label>
+    <select id="res-categoria">
+      <option value="">Sin categoria</option>
+      <option>Alimentos</option><option>Bebidas</option><option>Limpieza</option>
+      <option>Electronica</option><option>Ropa</option><option>Otro</option>
+    </select>
+    <input type="hidden" id="res-id">
+    <button class="btn btn-green" onclick="guardarProducto()">&#128190; Guardar producto</button>
+    <button class="btn btn-gray" onclick="cancelar()">Cancelar</button>
+  </div>
+
+  <div id="msg-guardado" style="display:none;text-align:center;padding:20px;">
+    <div style="font-size:3rem;">&#9989;</div>
+    <div style="font-size:1.1rem;font-weight:700;color:#27ae60;margin-top:8px;" id="msg-texto"></div>
+    <button class="btn btn-red" style="max-width:300px;margin:16px auto 0;" onclick="escanearOtro()">&#128247; Escanear otro</button>
+  </div>
+
+</div>
+
+<script>
+var stream = null;
+var scanning = false;
+var barcodeDetector = null;
+var scanInterval = null;
+var modoActual = 'inventario';
+var sesionId = 'cobro_laptop';
+
+var urlParams = new URLSearchParams(window.location.search);
+if (urlParams.get('modo') === 'cobro') { modoActual = 'cobro'; }
+if (urlParams.get('sid')) { sesionId = urlParams.get('sid'); }
+
+function setModo(modo) {
+  modoActual = modo;
+  document.getElementById('btn-modo-inventario').className = 'btn ' + (modo==='inventario' ? 'btn-green' : 'btn-gray');
+  document.getElementById('btn-modo-cobro').className = 'btn ' + (modo==='cobro' ? 'btn-blue' : 'btn-gray');
+  document.getElementById('aviso-cobro').style.display = modo==='cobro' ? 'block' : 'none';
+  document.getElementById('card-producto').style.display = 'none';
+  document.getElementById('card-scanner').style.display = 'block';
+  document.getElementById('msg-guardado').style.display = 'none';
+}
+
+async function iniciarCamara() {
+  try {
+    if (stream) { stream.getTracks().forEach(function(t){t.stop();}); }
+    stream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 720 } }
+    });
+    var video = document.getElementById('video');
+    video.srcObject = stream;
+    await video.play();
+    scanning = true;
+    document.getElementById('btn-camara').textContent = 'Detener camara';
+    if ('BarcodeDetector' in window) {
+      barcodeDetector = new BarcodeDetector({ formats: ['ean_13','ean_8','code_128','code_39','upc_a','upc_e','qr_code'] });
+      document.getElementById('status').textContent = 'Apunta al codigo de barras';
+      scanInterval = setInterval(escanearFrame, 300);
+    } else {
+      document.getElementById('status').textContent = 'Camara activa. Usa el campo manual abajo.';
+    }
+  } catch(e) {
+    document.getElementById('status').textContent = 'No se pudo acceder a la camara. Usa el campo manual.';
+    document.getElementById('video-wrap').style.display = 'none';
+  }
+}
+
+async function escanearFrame() {
+  if (!scanning || !barcodeDetector) return;
+  var video = document.getElementById('video');
+  if (video.readyState !== video.HAVE_ENOUGH_DATA) return;
+  try {
+    var barcodes = await barcodeDetector.detect(video);
+    if (barcodes.length > 0) {
+      var codigo = barcodes[0].rawValue;
+      detenerScan();
+      buscarProducto(codigo);
+    }
+  } catch(e) {}
+}
+
+function detenerScan() {
+  scanning = false;
+  if (scanInterval) { clearInterval(scanInterval); scanInterval = null; }
+}
+
+function toggleCamara() {
+  if (scanning) {
+    detenerScan();
+    if (stream) { stream.getTracks().forEach(function(t){t.stop();}); stream = null; }
+    document.getElementById('btn-camara').textContent = 'Reanudar camara';
+    document.getElementById('status').textContent = 'Camara detenida';
+  } else {
+    iniciarCamara();
+  }
+}
+
+function buscarManual() {
+  var codigo = document.getElementById('codigo-manual').value.trim();
+  if (!codigo) return;
+  detenerScan();
+  buscarProducto(codigo);
+}
+
+function agregarSinCodigo() {
+  detenerScan();
+  buscarProducto('');
+}
+
+async function buscarProducto(codigo) {
+  if (modoActual === 'cobro') {
+    document.getElementById('status').textContent = 'Enviando: ' + codigo + '...';
+    var res = await fetch('api/scan_relay.php', {
+      method: 'POST', headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({codigo: codigo, sesion_id: sesionId})
+    }).then(function(r){return r.json();}).catch(function(){return {error:'sin conexion'};});
+    document.getElementById('status').textContent = res.ok ? 'Enviado a la laptop: ' + codigo : 'Error: ' + (res.error||'');
+    document.getElementById('codigo-manual').value = '';
+    setTimeout(function(){ iniciarCamara(); }, 1500);
+    return;
+  }
+  // Modo inventario
+  document.getElementById('status').textContent = 'Buscando: ' + codigo + '...';
+  var prods = await fetch('api/productos.php').then(function(r){return r.json();}).catch(function(){return [];});
+  var encontrado = null;
+  if (codigo) {
+    encontrado = prods.find(function(p){
+      var c1 = (p.codigo||'').trim().replace(/^0+/,'');
+      var c2 = codigo.trim().replace(/^0+/,'');
+      return c1 === c2;
+    });
+  }
+  document.getElementById('card-scanner').style.display = 'none';
+  document.getElementById('card-producto').style.display = 'block';
+
+  if (encontrado) {
+    document.getElementById('prod-badge').innerHTML = '<span class="badge-found">Producto encontrado — editando</span>';
+    document.getElementById('res-id').value = encontrado.id;
+    document.getElementById('res-codigo').value = encontrado.codigo;
+    document.getElementById('res-nombre').value = encontrado.nombre;
+    document.getElementById('res-stock').value = encontrado.stock;
+    document.getElementById('res-unidad').value = encontrado.unidad || 'Unidades';
+    document.getElementById('res-precio').value = encontrado.precio;
+    document.getElementById('res-categoria').value = encontrado.categoria || '';
+  } else {
+    var codigoFinal = codigo || ('GEN-' + Date.now());
+    document.getElementById('prod-badge').innerHTML = '<span class="badge-new">Producto nuevo' + (!codigo ? ' — codigo generado automaticamente' : '') + '</span>';
+    document.getElementById('res-id').value = '';
+    document.getElementById('res-codigo').value = codigoFinal;
+    document.getElementById('res-nombre').value = '';
+    document.getElementById('res-stock').value = '';
+    document.getElementById('res-unidad').value = 'Unidades';
+    document.getElementById('res-precio').value = '';
+    document.getElementById('res-categoria').value = '';
+    setTimeout(function(){ document.getElementById('res-nombre').focus(); }, 300);
+  }
+}
+
+async function guardarProducto() {
+  var nombre = document.getElementById('res-nombre').value.trim();
+  var precio = parseFloat(document.getElementById('res-precio').value);
+  if (!nombre) { alert('El nombre es requerido.'); return; }
+  if (isNaN(precio) || precio < 0) { alert('El precio es requerido.'); return; }
+  var prod = {
+    codigo:    document.getElementById('res-codigo').value.trim(),
+    nombre:    nombre,
+    precio:    precio,
+    stock:     parseInt(document.getElementById('res-stock').value)||0,
+    unidad:    document.getElementById('res-unidad').value,
+    categoria: document.getElementById('res-categoria').value
+  };
+  var idVal = document.getElementById('res-id').value;
+  if (idVal) prod.id = parseInt(idVal);
+  var res = await fetch('api/productos.php', {
+    method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(prod)
+  }).then(function(r){return r.json();}).catch(function(){return {error:'Error de conexion'};});
+  if (res.error) { alert(res.error); return; }
+  document.getElementById('card-producto').style.display = 'none';
+  document.getElementById('msg-guardado').style.display = 'block';
+  document.getElementById('msg-texto').textContent = (idVal ? 'Actualizado: ' : 'Guardado: ') + nombre;
+}
+
+function cancelar() {
+  document.getElementById('card-producto').style.display = 'none';
+  document.getElementById('card-scanner').style.display = 'block';
+  document.getElementById('codigo-manual').value = '';
+  iniciarCamara();
+}
+
+function escanearOtro() {
+  document.getElementById('msg-guardado').style.display = 'none';
+  document.getElementById('card-scanner').style.display = 'block';
+  document.getElementById('codigo-manual').value = '';
+  iniciarCamara();
+}
+
+window.onload = function() {
+  setModo(modoActual);
+  iniciarCamara();
+};
+</script>
+</body>
+</html>

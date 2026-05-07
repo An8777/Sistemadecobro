@@ -1,0 +1,1476 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sistema de Cobro</title>
+<script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"></script>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', sans-serif; }
+body { background: #f0f2f5; color: #333; }
+nav { background: #1a1a2e; color: white; display: flex; gap: 4px; padding: 10px 16px; align-items: center; flex-wrap: wrap; }
+nav h1 { font-size: 1.1rem; margin-right: auto; color: #e94560; }
+nav button { background: #16213e; color: #ccc; border: none; padding: 8px 16px; border-radius: 6px; cursor: pointer; font-size: 0.85rem; transition: all .2s; }
+nav button.active, nav button:hover { background: #e94560; color: white; }
+.screen { display: none; padding: 20px; max-width: 1100px; margin: 0 auto; }
+.screen.active { display: block; }
+.card { background: white; border-radius: 10px; padding: 20px; box-shadow: 0 2px 8px rgba(0,0,0,.08); margin-bottom: 16px; }
+h2 { font-size: 1.2rem; margin-bottom: 16px; color: #1a1a2e; }
+.form-row { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+.form-row input, .form-row select { flex: 1; min-width: 140px; padding: 9px 12px; border: 1px solid #ddd; border-radius: 6px; font-size: 0.9rem; }
+.btn { padding: 9px 20px; border: none; border-radius: 6px; cursor: pointer; font-size: 0.9rem; font-weight: 600; transition: all .2s; }
+.btn-primary { background: #e94560; color: white; } .btn-primary:hover { background: #c73652; }
+.btn-success { background: #27ae60; color: white; } .btn-success:hover { background: #1e8449; }
+.btn-danger { background: #e74c3c; color: white; font-size: 0.78rem; padding: 5px 10px; }
+.btn-info { background: #2980b9; color: white; }
+.btn-warning { background: #f39c12; color: white; }
+table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+th { background: #1a1a2e; color: white; padding: 10px 12px; text-align: left; }
+td { padding: 9px 12px; border-bottom: 1px solid #eee; }
+tr:hover td { background: #fafafa; }
+.badge { display: inline-block; padding: 3px 8px; border-radius: 12px; font-size: 0.75rem; font-weight: 600; }
+.badge-green { background: #d5f5e3; color: #1e8449; }
+.badge-red { background: #fde8e8; color: #c0392b; }
+.badge-blue { background: #d6eaf8; color: #1a5276; }
+
+/* LOGIN */
+#login-screen { display:flex; align-items:center; justify-content:center; min-height:100vh; background:linear-gradient(135deg,#1a1a2e,#16213e); }
+.login-box { background:white; border-radius:16px; padding:40px; width:360px; box-shadow:0 8px 32px rgba(0,0,0,.3); }
+.login-box h1 { text-align:center; color:#e94560; font-size:1.6rem; margin-bottom:6px; }
+.login-box p { text-align:center; color:#999; font-size:.85rem; margin-bottom:24px; }
+.login-box input { width:100%; padding:11px 14px; border:1px solid #ddd; border-radius:8px; font-size:.95rem; margin-bottom:12px; }
+.login-box input:focus { outline:none; border-color:#e94560; }
+.login-box .meta-row { display:flex; align-items:center; gap:8px; margin-bottom:12px; }
+.login-box .meta-row label { font-size:.85rem; color:#666; white-space:nowrap; }
+.login-box .meta-row input { margin-bottom:0; }
+#login-error { color:#e74c3c; font-size:.85rem; text-align:center; margin-bottom:10px; display:none; }
+
+/* BARRA META */
+#meta-bar { background:#1a1a2e; color:white; padding:6px 16px; font-size:.82rem; display:none; align-items:center; gap:12px; flex-wrap:wrap; }
+#meta-bar span { opacity:.8; }
+#meta-progress-wrap { flex:1; min-width:120px; background:#16213e; border-radius:20px; height:10px; overflow:hidden; }
+#meta-progress { height:100%; background:#27ae60; border-radius:20px; transition:width .5s; }
+
+/* RESPONSIVE M�VIL */
+@media (max-width: 700px) {
+  #btn-scan-cobro { display: inline-block !important; }
+  nav { padding:8px 10px; gap:3px; }
+  nav h1 { font-size:.95rem; width:100%; margin-bottom:4px; }
+  nav button { padding:7px 10px; font-size:.78rem; flex:1; text-align:center; }
+  .screen { padding:10px; }
+  .card { padding:14px; }
+  #meta-bar { padding:6px 10px; gap:6px; font-size:.75rem; }
+  #meta-bar span { font-size:.72rem; }
+  #meta-progress-wrap { min-width:60px; }
+  .login-box { width:94vw; padding:28px 20px; }
+  /* Cobro: columna �nica en m�vil */
+  #screen-cobro > div { grid-template-columns:1fr !important; }
+  /* Tablas: scroll horizontal */
+  .card { overflow-x:auto; }
+  table { font-size:.78rem; min-width:480px; }
+  th, td { padding:7px 8px; }
+  /* Botones m�s grandes para touch */
+  .btn { padding:10px 14px; font-size:.85rem; }
+  .btn-danger { padding:8px 10px; }
+  /* Modales full width */
+  #modal-dia > div, #modal-cierre > div, #modal-ticket > div { width:96vw !important; margin:10px; }
+  /* Resumen caja */
+  #caja-resumen-cards { grid-template-columns:1fr 1fr !important; }
+  /* Reporte resumen */
+  #reporte-resumen { grid-template-columns:1fr 1fr !important; }
+  /* Form rows */
+  .form-row input, .form-row select { min-width:100%; }
+  /* Inputs m�s grandes para touch */
+  input, select, textarea { font-size:16px !important; } /* evita zoom en iOS */
+}
+@media (max-width: 400px) {
+  nav button { font-size:.7rem; padding:6px 6px; }
+  #caja-resumen-cards { grid-template-columns:1fr !important; }
+}
+</style>
+</head>
+<body>
+
+<!-- LOGIN -->
+<div id="login-screen">
+  <div class="login-box">
+    <h1>&#128722; Tienda la Esquina</h1>
+    <p>Inicia sesi�n para continuar</p>
+    <div id="login-error">Usuario o contrase�a incorrectos</div>
+    <input type="text" id="login-usuario" placeholder="Usuario" onkeydown="if(event.key==='Enter')doLogin()">
+    <input type="password" id="login-password" placeholder="Contrase�a" onkeydown="if(event.key==='Enter')doLogin()">
+    <div class="meta-row">
+      <label>Meta del d�a $</label>
+      <input type="number" id="login-meta" placeholder="0.00" min="0" step="0.01">
+    </div>
+    <button class="btn btn-primary" style="width:100%;padding:12px;font-size:1rem;" onclick="doLogin()">Entrar</button>
+  </div>
+</div>
+
+<!-- BARRA META -->
+<div id="meta-bar">
+  <span id="meta-usuario-label"></span>
+  <span id="meta-hora-inicio" style="font-size:.78rem;opacity:.85;display:none;"></span>
+  <span>Meta: $<strong id="meta-valor">0.00</strong></span>
+  <span>Vendido hoy: $<strong id="meta-vendido">0.00</strong></span>
+  <div id="meta-progress-wrap"><div id="meta-progress" style="width:0%"></div></div>
+  <span id="meta-pct">0%</span>
+  <button class="btn" style="background:#e94560;color:white;padding:5px 12px;font-size:.78rem;margin-left:auto;" onclick="cerrarSesion()">&#128275; Cerrar Sesi�n</button>
+</div>
+
+<!-- NAV -->
+<nav id="main-nav" style="display:none;">
+  <h1>&#128722; Sistema de Cobro</h1>
+  <button class="active" onclick="showScreen('cobro',this)">&#128179; Cobro</button>
+  <button id="btn-productos" onclick="showScreen('productos',this)" style="display:none;">&#128230; Productos</button>
+  <button onclick="showScreen('historial',this)">&#128203; Historial</button>
+  <button onclick="showScreen('reporte',this)">&#128200; Reporte Diario</button>
+  <button onclick="showScreen('caja',this)">&#128181; Cierre de Caja</button>
+  <button id="btn-usuarios" onclick="showScreen('usuarios',this)" style="display:none;">&#128100; Usuarios</button>
+  <button id="btn-compras" onclick="showScreen('compras',this)" style="display:none;">&#128722; Lista de Compras</button>
+  <button id="btn-codigos" onclick="showScreen('codigos',this)" style="display:none;">&#127991; C�digos de Barras</button>
+</nav>
+
+<!-- COBRO -->
+<div id="screen-cobro" class="screen active" style="display:none;">
+  <div style="display:grid;grid-template-columns:1fr 340px;gap:16px;">
+    <div>
+      <div class="card">
+        <h2>&#128269; Buscar Producto <span id="scan-relay-status" style="font-size:.72rem;font-weight:400;color:#27ae60;">?? Escuchando celular...</span></h2>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <input type="text" id="buscar" placeholder="Nombre o c�digo..." oninput="buscarProducto()" autocomplete="off" style="flex:1;padding:9px 12px;border:1px solid #ddd;border-radius:6px;font-size:.9rem;">
+          <button id="btn-scan-cobro" onclick="abrirScannerCobro()" style="display:inline-block;padding:9px 14px;background:#1a1a2e;color:white;border:none;border-radius:6px;font-size:1.2rem;cursor:pointer;" title="Escanear c�digo de barras">??</button>
+        </div>
+        <div id="resultados-busqueda"></div>
+      </div>
+      <div class="card">
+        <h2>&#128203; Productos en Venta</h2>
+        <table><thead><tr><th>Producto</th><th>Precio</th><th>Cant.</th><th>Subtotal</th><th></th></tr></thead>
+        <tbody id="tabla-venta"></tbody></table>
+      </div>
+    </div>
+    <div>
+      <div class="card">
+        <h2>&#128176; Resumen</h2>
+        <div style="font-size:1.5rem;font-weight:700;color:#e94560;margin-bottom:12px;">Total: $<span id="total-venta">0.00</span></div>
+        <select id="metodo-pago" onchange="calcCambio()" style="width:100%;padding:9px 12px;border:1px solid #ddd;border-radius:6px;margin-bottom:10px;">
+          <option value="efectivo">&#128181; Efectivo</option>
+          <option value="tarjeta">&#128179; Tarjeta</option>
+          <option value="transferencia">&#128257; Transferencia</option>
+        </select>
+        <div id="div-efectivo">
+          <label style="font-size:.85rem;color:#666;">Monto recibido</label>
+          <input type="number" id="monto-recibido" placeholder="0.00" oninput="calcCambio()" style="width:100%;padding:9px 12px;border:1px solid #ddd;border-radius:6px;margin-top:4px;">
+          <div style="margin-top:8px;font-size:.95rem;">Cambio: $<strong id="cambio">0.00</strong></div>
+        </div>
+        <button class="btn btn-success" style="width:100%;margin-top:12px;font-size:1rem;padding:12px;" onclick="procesarPago()">&#9989; Cobrar y Generar Ticket</button>
+        <button class="btn btn-danger" style="width:100%;margin-top:8px;" onclick="limpiarVenta()">&#128465; Limpiar</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- PRODUCTOS -->
+<div id="screen-productos" class="screen" style="display:none;">
+  <div class="card">
+    <h2>&#10133; Agregar / Editar Producto</h2>
+    <div class="form-row">
+      <input type="hidden" id="prod-id">
+      <input type="text" id="prod-codigo" placeholder="C�digo (opcional)">
+      <input type="text" id="prod-nombre" placeholder="Nombre del producto *">
+      <input type="number" id="prod-precio" placeholder="Precio unitario *" min="0" step="0.01">
+      <input type="number" id="prod-stock" placeholder="Stock" min="0">
+      <select id="prod-unidad" style="padding:9px 12px;border:1px solid #ddd;border-radius:6px;flex:1;min-width:140px;">
+        <option value="Unidades">Unidades</option>
+        <option value="Tira">Tira</option>
+        <option value="Fardos">Fardos</option>
+        <option value="Caja">Caja</option>
+        <option value="Cart�n de huevos">Cart�n de huevos</option>
+        <option value="Medio cart�n de huevos">Medio cart�n de huevos</option>
+        <option value="Bolsa de pan">Bolsa de pan</option>
+        <option value="D�lares">D�lares</option>
+      </select>
+      <select id="prod-categoria" style="padding:9px 12px;border:1px solid #ddd;border-radius:6px;flex:1;min-width:140px;">
+        <option value="">Sin categor�a</option>
+        <option>Alimentos</option><option>Bebidas</option><option>Limpieza</option>
+        <option>Electr�nica</option><option>Ropa</option><option>Otro</option>
+      </select>
+    </div>
+    <div class="form-row" style="align-items:center;background:#fff8e1;border:1px dashed #f39c12;border-radius:8px;padding:10px 14px;margin-bottom:12px;">
+      <span style="font-size:.85rem;color:#e67e22;font-weight:600;white-space:nowrap;">??? Precio especial (opcional):</span>
+      <input type="number" id="prod-combo-cant" placeholder="Cant. ej: 3" min="2" step="1" style="max-width:110px;">
+      <span style="font-size:.85rem;color:#666;white-space:nowrap;">unidades por $</span>
+      <input type="number" id="prod-combo-precio" placeholder="Precio ej: 10.00" min="0" step="0.01" style="max-width:130px;">
+    </div>
+    <div style="background:#e8f8f5;border:1px dashed #27ae60;border-radius:8px;padding:12px 14px;margin-bottom:12px;">
+      <div style="font-size:.85rem;color:#1e8449;font-weight:600;margin-bottom:8px;">?? Ingredientes (descuenta stock autom�ticamente al vender)</div>
+      <div id="lista-ingredientes" style="margin-bottom:8px;"></div>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+        <select id="ing-select" style="flex:1;min-width:160px;padding:7px 10px;border:1px solid #ddd;border-radius:6px;font-size:.85rem;">
+          <option value="">� Seleccionar ingrediente �</option>
+        </select>
+        <input type="number" id="ing-cant" placeholder="Cant." min="1" value="1" style="width:70px;padding:7px 10px;border:1px solid #ddd;border-radius:6px;font-size:.85rem;">
+        <button type="button" class="btn btn-success" style="padding:7px 14px;font-size:.82rem;" onclick="agregarIngrediente()">+ Agregar</button>
+      </div>
+    </div>
+    <button class="btn btn-primary" onclick="guardarProducto()">&#128190; Guardar Producto</button>
+    <button class="btn" style="background:#95a5a6;color:white;margin-left:8px;" onclick="cancelarEdicion()">Cancelar</button>
+  </div>
+  <div class="card">
+    <h2>&#128230; Inventario <span id="contador-productos" style="font-size:.85rem;font-weight:400;color:#999;margin-left:8px;"></span></h2>
+    <input type="text" id="filtro-prod" placeholder="Filtrar productos..." oninput="renderProductos()" style="padding:8px 12px;border:1px solid #ddd;border-radius:6px;width:100%;margin-bottom:12px;">
+    <table><thead><tr><th>C�digo</th><th>Nombre</th><th>Categor�a</th><th>Precio</th><th>Stock</th><th>Acciones</th></tr></thead>
+    <tbody id="tabla-productos"></tbody></table>
+  </div>
+  <div class="card" style="background:#fffbf0;border:1px solid #f0e0a0;">
+    <h2>?? Calculadora de precio de venta</h2>
+    <div style="font-size:.85rem;color:#888;margin-bottom:12px;">Ingresa lo que te cost� un producto y cu�nto quieres ganar � el sistema te dice a cu�nto venderlo.</div>
+    <div class="form-row" style="align-items:flex-end;">
+      <div style="flex:2;min-width:160px;">
+        <label style="font-size:.82rem;color:#666;display:block;margin-bottom:4px;">Producto del inventario</label>
+        <select id="calc-prod-id" style="width:100%;padding:9px 12px;border:1px solid #ddd;border-radius:6px;font-size:.9rem;" onchange="calcActualizar()">
+          <option value="">� Seleccionar �</option>
+        </select>
+      </div>
+      <div style="min-width:120px;">
+        <label style="font-size:.82rem;color:#666;display:block;margin-bottom:4px;">Costo total pagado $</label>
+        <input type="number" id="calc-costo" placeholder="ej: 180.00" min="0" step="0.01" oninput="calcActualizar()" style="width:100%;padding:9px 12px;border:1px solid #ddd;border-radius:6px;">
+      </div>
+      <div style="min-width:100px;">
+        <label style="font-size:.82rem;color:#666;display:block;margin-bottom:4px;">Cantidad comprada</label>
+        <input type="number" id="calc-cantidad" placeholder="ej: 24" min="1" value="1" oninput="calcActualizar()" style="width:100%;padding:9px 12px;border:1px solid #ddd;border-radius:6px;">
+      </div>
+      <div style="min-width:90px;">
+        <label style="font-size:.82rem;color:#666;display:block;margin-bottom:4px;">% ganancia</label>
+        <input type="number" id="calc-ganancia" placeholder="ej: 30" min="0" value="30" oninput="calcActualizar()" style="width:100%;padding:9px 12px;border:1px solid #ddd;border-radius:6px;">
+      </div>
+      <div style="min-width:110px;">
+        <label style="font-size:.82rem;color:#666;display:block;margin-bottom:4px;">Precio de venta $</label>
+        <input type="number" id="calc-precio-venta" placeholder="ej: 10.00" min="0" step="0.01" oninput="calcDesdeVenta()" style="width:100%;padding:9px 12px;border:1px solid #ddd;border-radius:6px;">
+      </div>
+    </div>
+    <div id="calc-resultado" style="margin-top:12px;display:none;background:white;border-radius:8px;padding:14px 18px;border:1px solid #eee;">
+      <div style="display:flex;align-items:center;gap:16px;flex-wrap:wrap;">
+        <div>
+          <div style="font-size:.8rem;color:#999;">Costo por unidad</div>
+          <div style="font-size:1.2rem;font-weight:700;color:#e74c3c;">$<span id="calc-costo-unit">0.00</span></div>
+        </div>
+        <div style="font-size:1.4rem;color:#ccc;">?</div>
+        <div>
+          <div style="font-size:.8rem;color:#999;">Precio sugerido de venta</div>
+          <div style="font-size:1.5rem;font-weight:700;color:#27ae60;">$<span id="calc-precio-sug">0.00</span></div>
+        </div>
+        <div style="font-size:.82rem;color:#888;">Ganancia: <strong id="calc-ganancia-label">0%</strong></div>
+        <div style="font-size:.82rem;color:#888;">Ganancia real: <strong id="calc-ganancia-real" style="color:#27ae60;">0%</strong></div>
+        <button class="btn btn-success" style="margin-left:auto;" onclick="aplicarPrecioSugerido()">? Aplicar precio al producto</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+  <!-- Secci�n c�digos de barras generados: movida a pantalla propia -->
+</div>
+
+<!-- HISTORIAL -->
+<div id="screen-historial" class="screen" style="display:none;">
+  <div class="card">
+    <h2>&#128203; Historial de Ventas</h2>
+    <button class="btn btn-danger" style="margin-bottom:14px;" onclick="borrarTodasVentas()">&#128465; Borrar todos los registros</button>
+    <table><thead><tr><th>#Ticket</th><th>Fecha</th><th>Vendedor</th><th>Items</th><th>Total</th><th>Pago</th><th>Acciones</th></tr></thead>
+    <tbody id="tabla-historial"></tbody></table>
+  </div>
+</div>
+
+<!-- REPORTE DIARIO -->
+<div id="screen-reporte" class="screen" style="display:none;">
+  <div class="card">
+    <h2>&#128200; Reporte de Ventas por D�a</h2>
+    <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:16px;">
+      <input type="month" id="filtro-mes" style="padding:8px 12px;border:1px solid #ddd;border-radius:6px;font-size:.9rem;" onchange="renderReporte()">
+      <button class="btn btn-primary" onclick="renderReporte()">&#128269; Filtrar</button>
+      <button class="btn" style="background:#95a5a6;color:white;" onclick="document.getElementById('filtro-mes').value='';renderReporte()">Ver todo</button>
+    </div>
+    <div id="reporte-resumen" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin-bottom:20px;"></div>
+    <table><thead><tr><th>Fecha</th><th style="text-align:center;">Transacciones</th><th style="text-align:center;">Efectivo</th><th style="text-align:center;">Tarjeta</th><th style="text-align:center;">Transferencia</th><th style="text-align:right;">Total del D�a</th><th style="text-align:center;">Detalle</th></tr></thead>
+    <tbody id="tabla-reporte"></tbody></table>
+  </div>
+</div>
+
+<!-- USUARIOS (solo admin) -->
+<div id="screen-usuarios" class="screen" style="display:none;">
+  <div class="card">
+    <h2>&#10133; Agregar / Editar Usuario</h2>
+    <div class="form-row">
+      <input type="hidden" id="usr-id">
+      <input type="text" id="usr-nombre" placeholder="Nombre completo *">
+      <input type="text" id="usr-usuario" placeholder="Usuario (login) *">
+      <input type="password" id="usr-password" placeholder="Contrase�a (dejar vac�o = no cambiar)">
+      <select id="usr-rol" style="padding:9px 12px;border:1px solid #ddd;border-radius:6px;flex:1;min-width:120px;">
+        <option value="vendedor">Vendedor</option>
+        <option value="admin">Administrador</option>
+      </select>
+      <select id="usr-activo" style="padding:9px 12px;border:1px solid #ddd;border-radius:6px;flex:1;min-width:120px;">
+        <option value="1">Activo</option>
+        <option value="0">Inactivo</option>
+      </select>
+    </div>
+    <button id="btn-guardar-usr" class="btn btn-primary" onclick="guardarUsuario()">&#128190; Guardar Usuario</button>
+    <button class="btn" style="background:#95a5a6;color:white;margin-left:8px;" onclick="cancelarUsuario()">Cancelar</button>
+  </div>
+  <div class="card">
+    <h2>&#128100; Lista de Usuarios</h2>
+    <table><thead><tr><th>Nombre</th><th>Usuario</th><th>Rol</th><th>Estado</th><th>Acciones</th></tr></thead>
+    <tbody id="tabla-usuarios"></tbody></table>
+  </div>
+</div>
+
+<!-- CODIGOS DE BARRAS GENERADOS (solo admin) -->
+<div id="screen-codigos" class="screen" style="display:none;">
+  <div class="card">
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:20px;">
+      <h2 style="margin:0;">&#127991; C�digos de Barras Generados</h2>
+      <button class="btn btn-info" onclick="imprimirCodigosGenerados()">&#128424; Imprimir todos</button>
+    </div>
+    <p style="color:#999;font-size:.85rem;margin-bottom:16px;">Estos son los productos que no ten�an c�digo de barras. Puedes imprimir o eliminar cada uno.</p>
+    <div id="lista-codigos-generados" style="display:flex;flex-wrap:wrap;gap:10px;"></div>
+    <div id="codigos-vacio" style="display:none;text-align:center;padding:40px;color:#999;">Sin c�digos generados a�n.</div>
+  </div>
+</div>
+
+<!-- LISTA DE COMPRAS (solo admin) -->
+<div id="screen-compras" class="screen" style="display:none;">
+  <div class="card">
+    <h2>&#128722; Lista de Compras</h2>
+    <div class="form-row" style="align-items:flex-end;">
+      <input type="text" id="compra-producto" placeholder="Producto a comprar *" style="flex:2;">
+      <input type="number" id="compra-cantidad" placeholder="Cantidad" min="1" value="1" style="max-width:100px;">
+      <select id="compra-unidad" style="padding:9px 12px;border:1px solid #ddd;border-radius:6px;flex:1;min-width:120px;">
+        <option>Unidades</option><option>Tira</option><option>Fardos</option>
+        <option>Caja</option><option>Cart�n de huevos</option><option>Medio cart�n de huevos</option><option>Bolsa de pan</option><option>D�lares</option>
+      </select>
+      <input type="number" id="compra-costo" placeholder="Costo total $" min="0" step="0.01" style="max-width:130px;">
+      <input type="number" id="compra-ganancia" placeholder="% ganancia" min="0" step="1" value="30" style="max-width:110px;">
+      <input type="text" id="compra-nota" placeholder="Nota (opcional)" style="flex:2;">
+      <button class="btn btn-primary" onclick="agregarItemCompra()">&#10133; Agregar</button>
+    </div>
+    <div style="font-size:.78rem;color:#999;margin-top:-6px;margin-bottom:4px;">?? Costo total = lo que pagaste por toda la cantidad. El sistema calcula el precio sugerido por unidad.</div>
+  </div>
+  <div class="card">
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:14px;">
+      <h2 style="margin:0;">&#128203; Pendientes de comprar</h2>
+      <div style="display:flex;gap:8px;">
+        <button class="btn btn-info" onclick="imprimirListaCompras()">&#128424; Imprimir</button>
+        <button class="btn btn-success" onclick="guardarPDFCompras()">&#128196; Guardar PDF</button>
+        <button class="btn btn-danger" onclick="borrarListaCompras()">&#128465; Borrar todo</button>
+      </div>
+    </div>
+    <table>
+      <thead><tr><th>Producto</th><th>Cant.</th><th>Unidad</th><th>Costo total</th><th>Precio sugerido/u</th><th>Nota</th><th>Estado</th><th></th></tr></thead>
+      <tbody id="tabla-compras"></tbody>
+    </table>
+  </div>
+</div>
+
+<!-- MODAL DETALLE D�A -->
+<div id="modal-dia" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:998;align-items:center;justify-content:center;">
+  <div style="background:white;border-radius:10px;width:560px;max-height:85vh;overflow-y:auto;box-shadow:0 8px 32px rgba(0,0,0,.3);">
+    <div style="padding:20px 24px 0;display:flex;justify-content:space-between;align-items:center;">
+      <h2 id="modal-dia-titulo" style="margin:0;">Ventas del d�a</h2>
+      <button onclick="document.getElementById('modal-dia').style.display='none'" style="background:none;border:none;font-size:1.4rem;cursor:pointer;color:#999;">&#10005;</button>
+    </div>
+    <div id="modal-dia-content" style="padding:16px 24px 24px;"></div>
+  </div>
+</div>
+
+<!-- CIERRE DE CAJA -->
+<div id="screen-caja" class="screen" style="display:none;">
+  <div class="card" id="card-cierre-form">
+    <h2>&#128181; Cierre de Caja � <span id="caja-fecha"></span></h2>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-bottom:20px;" id="caja-resumen-cards"></div>
+    <div id="caja-ya-cerrada" style="display:none;background:#d5f5e3;border-radius:8px;padding:16px;margin-bottom:16px;color:#1e8449;font-weight:600;">
+      &#9989; Ya realizaste el cierre de caja de hoy.
+      <div style="margin-top:10px;">
+        <button class="btn" style="background:#e67e22;color:white;font-size:.85rem;padding:8px 18px;" onclick="reabrirCaja()">&#128260; Abrir nueva caja del d�a</button>
+      </div>
+    </div>
+    <div id="caja-form">
+      <div style="margin-bottom:14px;">
+        <label style="font-size:.9rem;font-weight:600;display:block;margin-bottom:6px;">Monto contado en caja (efectivo) $</label>
+        <input type="number" id="caja-monto" placeholder="0.00" min="0" step="0.01"
+          style="width:100%;max-width:300px;padding:10px 14px;border:1px solid #ddd;border-radius:8px;font-size:1rem;">
+      </div>
+      <div style="margin-bottom:14px;">
+        <label style="font-size:.9rem;font-weight:600;display:block;margin-bottom:6px;">Nota / Observaci�n <span style="font-weight:400;color:#999;">(explica si hay diferencia)</span></label>
+        <textarea id="caja-nota" rows="3" placeholder="Ej: Se dio cambio de m�s en venta #3, faltaron $20..."
+          style="width:100%;padding:10px 14px;border:1px solid #ddd;border-radius:8px;font-size:.9rem;resize:vertical;"></textarea>
+      </div>
+      <button class="btn btn-success" style="font-size:1rem;padding:12px 28px;" onclick="cerrarCaja()">&#128181; Registrar Cierre de Caja</button>
+    </div>
+  </div>
+
+  <!-- Historial de cierres (admin ve todos, vendedor ve los suyos) -->
+  <div class="card" id="card-historial-caja" style="display:none;">
+    <h2>&#128203; Historial de Cierres</h2>
+    <table>
+      <thead><tr><th>Fecha</th><th>Vendedor</th><th>Sistema (efectivo)</th><th>Contado</th><th>Diferencia</th><th>Estado</th><th>Acciones</th></tr></thead>
+      <tbody id="tabla-cierres"></tbody>
+    </table>
+  </div>
+</div>
+
+<!-- MODAL DETALLE CIERRE -->
+<div id="modal-cierre" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:997;align-items:center;justify-content:center;">
+  <div style="background:white;border-radius:10px;width:500px;max-height:85vh;overflow-y:auto;box-shadow:0 8px 32px rgba(0,0,0,.3);padding:24px;">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;">
+      <h2 style="margin:0;">Detalle de Cierre</h2>
+      <button onclick="document.getElementById('modal-cierre').style.display='none'" style="background:none;border:none;font-size:1.4rem;cursor:pointer;color:#999;">&#10005;</button>
+    </div>
+    <div id="modal-cierre-content"></div>
+  </div>
+</div>
+
+<!-- MODAL TICKET -->
+<div id="modal-ticket" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:999;align-items:center;justify-content:center;">
+  <div style="background:white;border-radius:10px;padding:0;width:340px;max-height:90vh;overflow-y:auto;box-shadow:0 8px 32px rgba(0,0,0,.3);">
+    <div id="ticket-content" style="padding:24px;font-family:monospace;"></div>
+    <div style="padding:12px 24px 20px;display:flex;gap:8px;">
+      <button class="btn btn-primary" style="flex:1;" onclick="imprimirTicket()">&#128424; Imprimir</button>
+      <button class="btn" style="flex:1;background:#95a5a6;color:white;" onclick="cerrarTicket()">Cerrar</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ===== API =====
+const API = { productos:'api/productos.php', ventas:'api/ventas.php', auth:'api/auth.php', usuarios:'api/usuarios.php' };
+function dbGetAll(store) { return fetch(API[store]).then(r=>r.json()).catch(()=>[]); }
+function dbPut(store,data) { return fetch(API[store],{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)}).then(r=>r.json()).then(r=>r.id); }
+function dbDelete(store,id) { return fetch(API[store]+'?id='+id,{method:'DELETE'}).then(r=>r.json()); }
+
+// ===== SESI�N =====
+let sesion = null; // { id, nombre, usuario, rol, meta }
+
+function aplicarSesion(s) {
+  sesion = s;
+  var horaInicio = s.horaInicio || new Date().toLocaleTimeString('es-MX',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
+  sesion.horaInicio = horaInicio;
+  document.getElementById('login-screen').style.display = 'none';
+  document.getElementById('main-nav').style.display = 'flex';
+  document.getElementById('meta-bar').style.display = 'flex';
+  if (sesion.rol === 'admin') {
+    document.getElementById('btn-usuarios').style.display = 'inline-block';
+    document.getElementById('btn-productos').style.display = 'inline-block';
+    document.getElementById('btn-compras').style.display = 'inline-block';
+    document.getElementById('btn-codigos').style.display = 'inline-block';
+  }
+  document.getElementById('meta-usuario-label').textContent = '?? ' + sesion.nombre;
+  document.getElementById('meta-hora-inicio').textContent = '?? Inicio: ' + horaInicio;
+  document.getElementById('meta-valor').textContent = sesion.meta > 0 ? parseFloat(sesion.meta).toFixed(2) : '�';
+  document.querySelectorAll('.screen').forEach(s => s.style.display = '');
+  document.getElementById('screen-cobro').classList.add('active');
+  renderCarrito();
+  calcCambio();
+  actualizarMeta();
+  iniciarScanRelay(); // siempre escuchar al celular
+}
+
+async function doLogin() {
+  const usuario = document.getElementById('login-usuario').value.trim();
+  const password = document.getElementById('login-password').value;
+  const meta = parseFloat(document.getElementById('login-meta').value) || 0;
+  if (!usuario || !password) return;
+  const res = await fetch(API.auth+'?action=login', {
+    method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({ usuario, password, meta })
+  }).then(r=>r.json()).catch(()=>({error:'Error de conexi�n'}));
+
+  if (res.error) {
+    document.getElementById('login-error').style.display = 'block';
+    document.getElementById('login-error').textContent = res.error;
+    return;
+  }
+  var s = { ...res.user, meta };
+  s.horaInicio = new Date().toLocaleTimeString('es-MX',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
+  localStorage.setItem('sesion_cobro', JSON.stringify(s));
+  aplicarSesion(s);
+}
+
+function cerrarSesion() {
+  sesion = null;
+  localStorage.removeItem('sesion_cobro');
+  document.getElementById('login-screen').style.display = 'flex';
+  document.getElementById('main-nav').style.display = 'none';
+  document.getElementById('meta-bar').style.display = 'none';
+  document.getElementById('btn-usuarios').style.display = 'none';
+  document.getElementById('btn-productos').style.display = 'none';
+  document.getElementById('btn-compras').style.display = 'none';
+  document.getElementById('btn-codigos').style.display = 'none';
+  document.getElementById('login-password').value = '';
+  document.getElementById('login-error').style.display = 'none';
+  document.querySelectorAll('.screen').forEach(s => { s.classList.remove('active'); s.style.display='none'; });
+  carrito = [];
+}
+
+// Restaurar sesi�n al cargar
+window.addEventListener('DOMContentLoaded', function() {
+  var saved = localStorage.getItem('sesion_cobro');
+  if (saved) {
+    try { aplicarSesion(JSON.parse(saved)); } catch(e) { localStorage.removeItem('sesion_cobro'); }
+  }
+});
+
+async function actualizarMeta() {
+  if (!sesion || sesion.meta <= 0) return;
+  const ventas = await dbGetAll('ventas');
+  const hoy = new Date().toLocaleDateString('es-MX',{year:'numeric',month:'2-digit',day:'2-digit'});
+  const vendidoHoy = ventas
+    .filter(v => new Date(v.fecha).toLocaleDateString('es-MX',{year:'numeric',month:'2-digit',day:'2-digit'}) === hoy)
+    .reduce((s,v) => s + parseFloat(v.total), 0);
+  const pct = Math.min(100, (vendidoHoy / sesion.meta) * 100);
+  document.getElementById('meta-vendido').textContent = vendidoHoy.toFixed(2);
+  document.getElementById('meta-progress').style.width = pct + '%';
+  document.getElementById('meta-progress').style.background = pct >= 100 ? '#e94560' : '#27ae60';
+  document.getElementById('meta-pct').textContent = pct.toFixed(0) + '%';
+}
+
+// ===== NAVEGACI�N =====
+function showScreen(name, btn) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.querySelectorAll('nav button').forEach(b => b.classList.remove('active'));
+  document.getElementById('screen-'+name).classList.add('active');
+  if (btn) btn.classList.add('active');
+  if (name==='productos') renderProductos();
+  if (name==='historial') renderHistorial();
+  if (name==='reporte') renderReporte();
+  if (name==='usuarios') renderUsuarios();
+  if (name==='caja') renderCaja();
+  if (name==='compras') renderListaCompras();
+  if (name==='codigos') renderCodigosGenerados();
+  if (name==='cobro') {
+    document.getElementById('buscar').value='';
+    document.getElementById('resultados-busqueda').innerHTML='';
+    iniciarScanRelay();
+  }
+}
+
+// ===== PRODUCTOS =====
+var _ingredientesForm = [];
+
+async function guardarProducto() {
+  const nombre = document.getElementById('prod-nombre').value.trim();
+  const precio = parseFloat(document.getElementById('prod-precio').value);
+  if (!nombre || isNaN(precio) || precio < 0) { alert('Nombre y precio son requeridos.'); return; }
+  const idVal = document.getElementById('prod-id').value;
+  const prod = { codigo:document.getElementById('prod-codigo').value.trim(), nombre, precio,
+    stock:parseInt(document.getElementById('prod-stock').value)||0,
+    unidad:document.getElementById('prod-unidad').value,
+    combo_cant: parseInt(document.getElementById('prod-combo-cant').value)||0,
+    combo_precio: parseFloat(document.getElementById('prod-combo-precio').value)||0,
+    categoria:document.getElementById('prod-categoria').value,
+    ingredientes: _ingredientesForm };
+  if (idVal) prod.id = parseInt(idVal);
+  await dbPut('productos', prod);
+  cancelarEdicion(); renderProductos();
+}
+
+function agregarIngrediente() {
+  var sel = document.getElementById('ing-select');
+  var id = parseInt(sel.value); if (!id) return;
+  var nombre = sel.options[sel.selectedIndex].text;
+  var cant = parseInt(document.getElementById('ing-cant').value)||1;
+  var existe = _ingredientesForm.find(function(x){return x.id===id;});
+  if (existe) { existe.cantidad += cant; } else { _ingredientesForm.push({id:id, nombre:nombre, cantidad:cant}); }
+  renderIngredientesForm();
+}
+function quitarIngrediente(id) {
+  _ingredientesForm = _ingredientesForm.filter(function(x){return x.id!==id;});
+  renderIngredientesForm();
+}
+function renderIngredientesForm() {
+  var div = document.getElementById('lista-ingredientes');
+  if (!div) return;
+  if (!_ingredientesForm.length) { div.innerHTML='<span style="font-size:.8rem;color:#999;">Sin ingredientes</span>'; return; }
+  div.innerHTML = _ingredientesForm.map(function(i){
+    return '<span style="display:inline-flex;align-items:center;gap:4px;background:#d5f5e3;border-radius:20px;padding:3px 10px;margin:2px;font-size:.82rem;">' +
+      i.nombre + ' x' + i.cantidad +
+      '<button onclick="quitarIngrediente('+i.id+')" style="background:none;border:none;cursor:pointer;color:#e74c3c;font-size:.9rem;padding:0 2px;">\u2715</button></span>';
+  }).join('');
+}
+async function cargarSelectIngredientes() {
+  var prods = await dbGetAll('productos');
+  var sel = document.getElementById('ing-select'); if (!sel) return;
+  var currentId = parseInt(document.getElementById('prod-id').value)||0;
+  sel.innerHTML = '<option value="">� Seleccionar ingrediente �</option>' +
+    prods.filter(function(p){return p.id!==currentId;}).map(function(p){
+      return '<option value="'+p.id+'">'+p.nombre+'</option>';
+    }).join('');
+}
+
+async function renderProductos() {
+  const filtro = (document.getElementById('filtro-prod')?.value||'').toLowerCase();
+  const prods = await dbGetAll('productos');
+  const filtered = prods.filter(p=>p.nombre.toLowerCase().includes(filtro)||(p.codigo||'').toLowerCase().includes(filtro));
+  document.getElementById('tabla-productos').innerHTML = filtered.length===0
+    ? '<tr><td colspan="6" style="text-align:center;color:#999;padding:20px;">Sin productos</td></tr>'
+    : filtered.map(p=>`<tr>
+        <td>${p.codigo||'-'}</td><td>${p.nombre}${p.ingredientes&&p.ingredientes.length?'<br><span style="font-size:.72rem;color:#27ae60;">?? '+p.ingredientes.map(i=>i.nombre+'x'+i.cantidad).join(', ')+'</span>':''}</td><td>${p.categoria||'-'}</td>
+        <td style="color:#27ae60;font-weight:600;">$${parseFloat(p.precio).toFixed(2)}</td>
+        <td><span class="badge ${p.stock>0?'badge-green':'badge-red'}">${p.stock} ${p.unidad||'Unidades'}${p.unidad==='Tira'?' ('+p.stock*12+' uds)':''}</span></td>
+        <td>
+          <button class="btn btn-info" style="font-size:.75rem;padding:4px 10px;margin-right:4px;" onclick="editarProducto(${p.id})">&#9998; Editar</button>
+          <button class="btn btn-danger" onclick="eliminarProducto(${p.id})">&#128465;</button>
+        </td></tr>`).join('');
+  _prodsCache = prods;
+  var contador = document.getElementById('contador-productos');
+  if (contador) {
+    if (filtered.length !== prods.length) {
+      contador.textContent = '(' + filtered.length + ' de ' + prods.length + ' productos)';
+    } else {
+      contador.textContent = '(' + prods.length + ' productos)';
+    }
+  }
+  cargarSelectIngredientes();
+  var calcSel = document.getElementById('calc-prod-id');
+  if (calcSel) {
+    var currentVal = calcSel.value;
+    calcSel.innerHTML = '<option value="">� Seleccionar �</option>' +
+      prods.map(function(p){ return '<option value="'+p.id+'" data-precio="'+p.precio+'">'+p.nombre+'</option>'; }).join('');
+    if (currentVal) calcSel.value = currentVal;
+  }
+}
+
+async function renderCodigosGenerados() {
+  var prods = await dbGetAll('productos');
+  var generados = prods.filter(function(p){ return (p.codigo||'').startsWith('GEN-'); });
+  var lista = document.getElementById('lista-codigos-generados');
+  var vacio = document.getElementById('codigos-vacio');
+  if (!lista) return;
+  if (!generados.length) {
+    lista.innerHTML = '';
+    if (vacio) vacio.style.display = 'block';
+    return;
+  }
+  if (vacio) vacio.style.display = 'none';
+  lista.style.cssText = 'display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;';
+  lista.innerHTML = generados.map(function(p){
+    var nombre = p.nombre.length > 30 ? p.nombre.substring(0,30)+'...' : p.nombre;
+    var precio = '$' + parseFloat(p.precio).toFixed(2);
+    return '<div id="barcode-card-'+p.id+'" style="background:white;border:1px solid #e0e0e0;border-radius:8px;padding:10px 8px;text-align:center;box-shadow:0 1px 4px rgba(0,0,0,.06);display:flex;flex-direction:column;align-items:center;">' +
+      '<div style="font-size:.72rem;font-weight:700;color:#1a1a2e;margin-bottom:6px;height:2.4em;overflow:hidden;line-height:1.2em;width:100%;word-break:break-word;" title="'+p.nombre+'">'+nombre+'</div>' +
+      '<svg id="barcode-'+p.id+'" style="max-width:100%;"></svg>' +
+      '<div style="font-size:.62rem;color:#bbb;margin-top:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">'+p.codigo+'</div>' +
+      '<div style="font-size:.78rem;color:#e94560;font-weight:700;margin:3px 0 8px;">'+precio+'</div>' +
+      '<div style="display:flex;gap:4px;justify-content:center;">' +
+        '<button onclick="imprimirUnCodigo('+p.id+')" class="btn btn-info" style="flex:1;font-size:.68rem;padding:4px 4px;">&#128424;</button>' +
+        '<button onclick="borrarCodigoGenerado('+p.id+')" class="btn btn-danger" style="font-size:.68rem;padding:4px 6px;">&#128465;</button>' +
+      '</div>' +
+    '</div>';
+  }).join('');
+  setTimeout(function(){
+    generados.forEach(function(p){
+      try {
+        JsBarcode('#barcode-'+p.id, p.codigo, {format:'CODE128',width:1,height:36,displayValue:false,margin:2});
+        document.querySelector('#barcode-'+p.id).style.maxWidth='100%';
+      } catch(e){}
+    });
+  }, 100);
+
+let _prodsCache = [];
+async function editarProducto(id) {
+  if (!_prodsCache.length) _prodsCache = await dbGetAll('productos');
+  const p = _prodsCache.find(x=>x.id==id); if (!p) return;
+  document.getElementById('prod-id').value=p.id; document.getElementById('prod-codigo').value=p.codigo||'';
+  document.getElementById('prod-nombre').value=p.nombre; document.getElementById('prod-precio').value=p.precio;
+  document.getElementById('prod-stock').value=p.stock; document.getElementById('prod-unidad').value=p.unidad||'Unidades'; document.getElementById('prod-categoria').value=p.categoria||'';
+  document.getElementById('prod-combo-cant').value=p.combo_cant||''; document.getElementById('prod-combo-precio').value=p.combo_precio||'';
+  _ingredientesForm = p.ingredientes ? JSON.parse(JSON.stringify(p.ingredientes)) : [];
+  renderIngredientesForm(); cargarSelectIngredientes();
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+async function eliminarProducto(id) {
+  if (!confirm('�Eliminar este producto?')) return;
+  await dbDelete('productos',id); _prodsCache=[]; renderProductos();
+}
+function cancelarEdicion() {
+  ['prod-id','prod-codigo','prod-nombre','prod-precio','prod-stock','prod-combo-cant','prod-combo-precio'].forEach(id=>document.getElementById(id).value='');
+  document.getElementById('prod-categoria').value=''; document.getElementById('prod-unidad').value='Unidades';
+  _ingredientesForm=[]; renderIngredientesForm(); _prodsCache=[];
+}
+
+function calcActualizar() {
+  var sel      = document.getElementById('calc-prod-id');
+  var costo    = parseFloat(document.getElementById('calc-costo').value)||0;
+  var cantidad = parseFloat(document.getElementById('calc-cantidad').value)||1;
+  var ganancia = parseFloat(document.getElementById('calc-ganancia').value)||0;
+  var resDiv   = document.getElementById('calc-resultado');
+  if (!resDiv) return;
+  if (!sel.value || costo <= 0) { resDiv.style.display='none'; return; }
+  var costoPorUnidad = costo / cantidad;
+  var precioSugerido = costoPorUnidad * (1 + ganancia / 100);
+  // Actualizar campo precio venta sin disparar calcDesdeVenta
+  var pvInput = document.getElementById('calc-precio-venta');
+  pvInput.value = precioSugerido.toFixed(2);
+  document.getElementById('calc-costo-unit').textContent = costoPorUnidad.toFixed(2);
+  document.getElementById('calc-precio-sug').textContent = precioSugerido.toFixed(2);
+  document.getElementById('calc-ganancia-label').textContent = ganancia + '%';
+  document.getElementById('calc-ganancia-real').textContent = ganancia.toFixed(1) + '%';
+  resDiv.style.display = 'block';
+}
+function calcDesdeVenta() {
+  var sel      = document.getElementById('calc-prod-id');
+  var costo    = parseFloat(document.getElementById('calc-costo').value)||0;
+  var cantidad = parseFloat(document.getElementById('calc-cantidad').value)||1;
+  var pventa   = parseFloat(document.getElementById('calc-precio-venta').value)||0;
+  var resDiv   = document.getElementById('calc-resultado');
+  if (!resDiv) return;
+  if (!sel.value || costo <= 0 || pventa <= 0) { resDiv.style.display='none'; return; }
+  var costoPorUnidad = costo / cantidad;
+  var gananciaReal   = ((pventa - costoPorUnidad) / costoPorUnidad) * 100;
+  // Actualizar campo % ganancia sin disparar calcActualizar
+  document.getElementById('calc-ganancia').value = gananciaReal.toFixed(1);
+  document.getElementById('calc-costo-unit').textContent = costoPorUnidad.toFixed(2);
+  document.getElementById('calc-precio-sug').textContent = pventa.toFixed(2);
+  document.getElementById('calc-ganancia-label').textContent = gananciaReal.toFixed(1) + '%';
+  document.getElementById('calc-ganancia-real').textContent = gananciaReal.toFixed(1) + '%';
+  document.getElementById('calc-ganancia-real').style.color = gananciaReal >= 0 ? '#27ae60' : '#e74c3c';
+  resDiv.style.display = 'block';
+}
+async function aplicarPrecioSugerido() {
+  var sel    = document.getElementById('calc-prod-id');
+  var precio = parseFloat(document.getElementById('calc-precio-sug').textContent)||0;
+  if (!sel.value || precio <= 0) return;
+  var nombre = sel.options[sel.selectedIndex].text;
+  if (!confirm('Actualizar precio de "'+nombre+'" a $'+precio.toFixed(2)+'?')) return;
+  if (!_prodsCache.length) _prodsCache = await dbGetAll('productos');
+  var prod = JSON.parse(JSON.stringify(_prodsCache.find(function(p){return p.id==sel.value;})));
+  if (!prod) return;
+  prod.precio = precio;
+  await dbPut('productos', prod);
+  _prodsCache = [];
+  renderProductos();
+  alert('Precio de "'+nombre+'" actualizado a $'+precio.toFixed(2));
+}
+async function aplicarPrecioCalc(prodId, precio) {
+  if (!confirm('Actualizar precio a $'+precio.toFixed(2)+'?')) return;
+  if (!_prodsCache.length) _prodsCache = await dbGetAll('productos');
+  var prod = JSON.parse(JSON.stringify(_prodsCache.find(function(p){return p.id==prodId;})));
+  if (!prod) return;
+  prod.precio = precio;
+  await dbPut('productos', prod);
+  _prodsCache = [];
+  renderProductos();
+  alert('Precio actualizado correctamente.');
+}
+
+// ===== COBRO =====
+let carrito=[], _busquedaCache=[];
+async function buscarProducto() {
+  var q = document.getElementById('buscar').value.toLowerCase().trim();
+  var div = document.getElementById('resultados-busqueda');
+  if (!q) { div.innerHTML=''; return; }
+  _busquedaCache = await dbGetAll('productos');
+  var res = _busquedaCache.filter(function(p){ return p.nombre.toLowerCase().includes(q)||(p.codigo||'').toLowerCase().includes(q); });
+  if (res.length === 0) { div.innerHTML='<p style="color:#999;font-size:.85rem;padding:4px 0;">Sin resultados</p>'; return; }
+  var html = '<div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;">';
+  res.forEach(function(p) {
+    var stock = parseInt(p.stock) || 0;
+    if (stock === 0) {
+      html += '<div style="cursor:not-allowed;background:#f0f0f0;border:1px solid #ddd;border-radius:8px;padding:10px 14px;min-width:140px;opacity:.55;">' +
+        '<div style="font-weight:600;color:#999;">' + p.nombre + '</div>' +
+        '<div style="font-size:.85rem;color:#999;">$' + parseFloat(p.precio).toFixed(2) + '</div>' +
+        '<div style="font-size:.75rem;color:#e74c3c;font-weight:700;">SIN STOCK</div></div>';
+    } else {
+      html += '<div onclick="agregarAlCarrito(' + p.id + ')" style="cursor:pointer;background:#f8f9fa;border:1px solid #ddd;border-radius:8px;padding:10px 14px;min-width:140px;transition:all .2s;" onmouseover="this.style.background=\'#e94560\';this.style.color=\'white\'" onmouseout="this.style.background=\'#f8f9fa\';this.style.color=\'#333\'">' +
+        '<div style="font-weight:600;">' + p.nombre + '</div>' +
+        '<div style="font-size:.85rem;">$' + parseFloat(p.precio).toFixed(2) + '</div>' +
+        '<div style="font-size:.75rem;color:#27ae60;">Stock: ' + stock + ' ' + (p.unidad||'Unidades') + (p.unidad==='Tira' ? ' ('+stock*12+' uds)' : '') + '</div>' +
+        (p.combo_cant>0&&p.combo_precio>0 ? '<div style="font-size:.72rem;color:#e67e22;font-weight:700;">??? '+p.combo_cant+' x $'+parseFloat(p.combo_precio).toFixed(2)+'</div>' : '') +
+        '</div>' +
+        (p.combo_cant>0&&p.combo_precio>0 ? '<div onclick="agregarCombo('+p.id+')" style="cursor:pointer;background:#fff3cd;border:1px solid #f39c12;border-radius:8px;padding:8px 14px;min-width:140px;font-size:.82rem;font-weight:700;color:#e67e22;" >??? '+p.combo_cant+' x $'+parseFloat(p.combo_precio).toFixed(2)+'<div style="font-size:.72rem;font-weight:400;color:#666;">'+p.nombre+'</div></div>' : '');
+    }
+  });
+  html += '</div>';
+  div.innerHTML = html;
+}
+function agregarAlCarrito(id) {
+  var p = _busquedaCache.find(function(x){ return x.id==id; });
+  if (!p) return;
+  var stock = parseInt(p.stock) || 0;
+  var existe = carrito.find(function(c){ return c.id==id; });
+  var cantidadActual = existe ? existe.cantidad : 0;
+  if (stock > 0 && cantidadActual >= stock) {
+    alert('Solo tienes ' + stock + ' unidad(es) de "' + p.nombre + '" en stock.');
+    return;
+  }
+  var maxPedir = stock > 0 ? stock - cantidadActual : 99;
+  var input = prompt('�Cu�ntas unidades de "' + p.nombre + '"?\n(Stock disponible: ' + (stock > 0 ? stock : 'ilimitado') + ')', '1');
+  if (input === null) return;
+  var cantidad = parseInt(input) || 1;
+  if (cantidad < 1) cantidad = 1;
+  if (stock > 0 && cantidadActual + cantidad > stock) {
+    alert('Solo puedes agregar ' + maxPedir + ' unidad(es) m�s. Stock disponible: ' + stock);
+    cantidad = maxPedir;
+  }
+  if (existe) { existe.cantidad += cantidad; } else { carrito.push({id:p.id,nombre:p.nombre,precio:parseFloat(p.precio),cantidad:cantidad,stock:stock}); }
+  document.getElementById('buscar').value='';
+  document.getElementById('resultados-busqueda').innerHTML='';
+  renderCarrito();
+}
+function agregarCombo(id) {
+  var p = _busquedaCache.find(function(x){ return x.id==id; });
+  if (!p || !p.combo_cant || !p.combo_precio) return;
+  var stock = parseInt(p.stock) || 0;
+  var existe = carrito.find(function(c){ return c.id==id && c.esCombo; });
+  var input = prompt('�Cu�ntos combos de "' + p.combo_cant + ' x $' + parseFloat(p.combo_precio).toFixed(2) + '" de "' + p.nombre + '"?', '1');
+  if (input === null) return;
+  var cantidad = parseInt(input) || 1;
+  if (cantidad < 1) cantidad = 1;
+  var nombreCombo = p.nombre + ' (' + p.combo_cant + ' x $' + parseFloat(p.combo_precio).toFixed(2) + ')';
+  if (existe) { existe.cantidad += cantidad; } else {
+    carrito.push({id:p.id, nombre:nombreCombo, precio:parseFloat(p.combo_precio), cantidad:cantidad, stock:stock, esCombo:true});
+  }
+  document.getElementById('buscar').value='';
+  document.getElementById('resultados-busqueda').innerHTML='';
+  renderCarrito();
+}
+function renderCarrito() {
+  var tbody = document.getElementById('tabla-venta');
+  if (carrito.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;color:#999;padding:20px;">Agrega productos</td></tr>';
+  } else {
+    tbody.innerHTML = carrito.map(function(c, i) {
+      return '<tr>' +
+        '<td>' + c.nombre + '</td>' +
+        '<td>$' + c.precio.toFixed(2) + '</td>' +
+        '<td><input type="number" value="' + c.cantidad + '" min="1" style="width:60px;padding:4px;border:1px solid #ddd;border-radius:4px;" onchange="cambiarCantidad(' + i + ',this.value)"></td>' +
+        '<td style="font-weight:600;">$' + (c.precio * c.cantidad).toFixed(2) + '</td>' +
+        '<td><button class="btn btn-danger" onclick="quitarItem(' + i + ')">&#10005;</button></td>' +
+      '</tr>';
+    }).join('');
+  }
+  document.getElementById('total-venta').textContent = carrito.reduce(function(s,c){ return s + c.precio * c.cantidad; }, 0).toFixed(2);
+  calcCambio();
+}
+function cambiarCantidad(i,val){carrito[i].cantidad=Math.max(1,parseInt(val)||1);renderCarrito();}
+function quitarItem(i){carrito.splice(i,1);renderCarrito();}
+function limpiarVenta(){carrito=[];renderCarrito();}
+function calcCambio() {
+  const total=carrito.reduce((s,c)=>s+c.precio*c.cantidad,0);
+  const metodo=document.getElementById('metodo-pago').value;
+  const recibido=parseFloat(document.getElementById('monto-recibido').value)||0;
+  const cambio=recibido-total;
+  document.getElementById('cambio').textContent=cambio>=0?cambio.toFixed(2):'0.00';
+  document.getElementById('cambio').style.color=cambio>=0?'#27ae60':'#e74c3c';
+  document.getElementById('div-efectivo').style.display=metodo==='efectivo'?'block':'none';
+}
+</script>
+
+<script>
+// ===== PAGO =====
+async function procesarPago() {
+  if (carrito.length===0){alert('Agrega productos al carrito.');return;}
+  var total=carrito.reduce(function(s,c){return s+c.precio*c.cantidad;},0);
+  var metodo=document.getElementById('metodo-pago').value;
+  var recibido=parseFloat(document.getElementById('monto-recibido').value)||0;
+  if (metodo==='efectivo'&&recibido<(total-0.001)){alert('El monto recibido es menor al total.');return;}
+  var venta={
+    fecha: new Date(new Date()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,19).replace('T',' '),
+    items: JSON.parse(JSON.stringify(carrito)),
+    total: total, metodo: metodo,
+    recibido: metodo==='efectivo'?recibido:total,
+    cambio: metodo==='efectivo'?recibido-total:0,
+    usuario_id: sesion?sesion.id:null,
+    usuario_nombre: sesion?sesion.nombre:''
+  };
+  var id=await dbPut('ventas',venta);
+  venta.id=id;
+  mostrarTicket(venta);
+  limpiarVenta();
+  actualizarMeta();
+}
+
+// ===== TICKET =====
+function mostrarTicket(venta) {
+  var fecha=new Date(venta.fecha);
+  var fStr=fecha.toLocaleDateString('es-MX',{year:'numeric',month:'2-digit',day:'2-digit'});
+  var hStr=fecha.toLocaleTimeString('es-MX',{hour:'2-digit',minute:'2-digit'});
+  var ml={efectivo:'Efectivo',tarjeta:'Tarjeta',transferencia:'Transferencia'};
+  var ticketNum = String(venta.id).padStart(6,'0');
+  var html='<div style="text-align:center;margin-bottom:12px;">' +
+    '<div style="font-size:1.3rem;font-weight:700;">&#128722; Tienda la Esquina</div>' +
+    '<div style="font-size:.8rem;color:#666;">Sistema de Cobro</div>' +
+    '<div style="font-size:.8rem;color:#666;">' + fStr + ' ' + hStr + '</div>' +
+    '<div style="font-size:.8rem;color:#666;">Ticket #' + ticketNum + '</div>' +
+    (venta.usuario_nombre?'<div style="font-size:.8rem;color:#666;">Vendedor: '+venta.usuario_nombre+'</div>':'') +
+    '</div>' +
+    '<div style="border-top:2px dashed #ccc;border-bottom:2px dashed #ccc;padding:10px 0;margin-bottom:10px;">' +
+    '<table style="width:100%;font-size:.82rem;">' +
+    '<tr style="font-weight:700;"><td>Producto</td><td style="text-align:center;">Cant</td><td style="text-align:right;">Subtotal</td></tr>';
+  venta.items.forEach(function(item){
+    html+='<tr><td>'+item.nombre+'<br><span style="color:#999;font-size:.75rem;">$'+parseFloat(item.precio).toFixed(2)+' c/u</span></td>' +
+      '<td style="text-align:center;">'+item.cantidad+'</td>' +
+      '<td style="text-align:right;font-weight:600;">$'+(parseFloat(item.precio)*item.cantidad).toFixed(2)+'</td></tr>';
+  });
+  html+='</table></div><div style="font-size:.9rem;">' +
+    '<div style="display:flex;justify-content:space-between;font-size:1.1rem;font-weight:700;color:#e94560;border-top:1px solid #eee;padding-top:6px;margin-bottom:8px;">' +
+    '<span>TOTAL:</span><span>$'+parseFloat(venta.total).toFixed(2)+'</span></div>' +
+    '<div style="display:flex;justify-content:space-between;"><span>Forma de pago:</span><span>'+(ml[venta.metodo]||venta.metodo)+'</span></div>';
+  if (venta.metodo==='efectivo') {
+    html+='<div style="display:flex;justify-content:space-between;"><span>Recibido:</span><span>$'+parseFloat(venta.recibido).toFixed(2)+'</span></div>' +
+      '<div style="display:flex;justify-content:space-between;font-weight:700;color:#27ae60;"><span>Cambio:</span><span>$'+parseFloat(venta.cambio).toFixed(2)+'</span></div>';
+  }
+  html+='</div><div style="text-align:center;margin-top:14px;font-size:.8rem;color:#999;border-top:2px dashed #ccc;padding-top:10px;">Gracias por su compra!<br>Vuelva pronto &#128522;</div>';
+  document.getElementById('ticket-content').innerHTML=html;
+  document.getElementById('modal-ticket').style.display='flex';
+}
+function cerrarTicket(){document.getElementById('modal-ticket').style.display='none';}
+function imprimirTicket(){
+  var contenido=document.getElementById('ticket-content').innerHTML;
+  var win=window.open('','_blank','width=400,height=600');
+  win.document.write('<!DOCTYPE html><html><head><title>Ticket</title>' +
+    '<style>body{font-family:monospace;padding:20px;max-width:320px;margin:0 auto;}table{width:100%;border-collapse:collapse;}td{padding:3px 2px;}@media print{button{display:none;}}</style></head>' +
+    '<body>'+contenido+'<br><button onclick="window.print()">Imprimir</button></body></html>');
+  win.document.close(); setTimeout(function(){win.print();},300);
+}
+
+// ===== HISTORIAL =====
+async function renderHistorial() {
+  var ventas=await dbGetAll('ventas');
+  var ml={efectivo:'&#128181; Efectivo',tarjeta:'&#128179; Tarjeta',transferencia:'&#128257; Transf.'};
+  ventas.sort(function(a,b){return new Date(b.fecha)-new Date(a.fecha);});
+  if (ventas.length===0) {
+    document.getElementById('tabla-historial').innerHTML='<tr><td colspan="7" style="text-align:center;color:#999;padding:20px;">Sin ventas registradas</td></tr>';
+    return;
+  }
+  document.getElementById('tabla-historial').innerHTML=ventas.map(function(v){
+    var f=new Date(v.fecha);
+    var fStr=f.toLocaleDateString('es-MX')+' '+f.toLocaleTimeString('es-MX',{hour:'2-digit',minute:'2-digit'});
+    var ticketNum='#'+String(v.id).padStart(6,'0');
+    return '<tr>' +
+      '<td>'+ticketNum+'</td>' +
+      '<td>'+fStr+'</td>' +
+      '<td>'+(v.usuario_nombre||'-')+'</td>' +
+      '<td>'+(v.items?v.items.length:'-')+' item(s)</td>' +
+      '<td style="font-weight:700;color:#27ae60;">$'+parseFloat(v.total).toFixed(2)+'</td>' +
+      '<td>'+(ml[v.metodo]||v.metodo)+'</td>' +
+      '<td>' +
+        '<button class="btn btn-info" style="font-size:.75rem;padding:4px 10px;margin-right:4px;" onclick=\'mostrarTicket('+JSON.stringify(v).replace(/'/g,"&#39;")+')\'> &#128424; Ver</button>' +
+        '<button class="btn btn-danger" style="font-size:.75rem;padding:4px 8px;" onclick="borrarVenta('+v.id+')">&#128465;</button>' +
+      '</td>' +
+      '</tr>';
+  }).join('');
+}
+async function borrarVenta(id) {
+  if (!confirm('Borrar este ticket?')) return;
+  await fetch('api/ventas.php?id='+id, {method:'DELETE'});
+  await renderHistorial(); renderReporte(); actualizarMeta();
+}
+async function borrarTodasVentas() {
+  if (!confirm('Seguro que quieres borrar TODOS los registros de ventas?')) return;
+  await fetch('api/ventas.php?borrar_todo=1',{method:'DELETE'});
+  renderHistorial(); renderReporte(); actualizarMeta();
+}
+async function borrarVentasDia(dia) {
+  if (!confirm('Borrar todas las ventas del ' + dia + '?')) return;
+  var ventas = await dbGetAll('ventas');
+  var delDia = ventas.filter(function(v){
+    return new Date(v.fecha).toLocaleDateString('es-MX',{year:'numeric',month:'2-digit',day:'2-digit'}) === dia;
+  });
+  for (var i = 0; i < delDia.length; i++) {
+    await fetch('api/ventas.php?id='+delDia[i].id, {method:'DELETE'});
+  }
+  renderHistorial(); renderReporte(); actualizarMeta();
+}
+
+// ===== REPORTE =====
+async function renderReporte() {
+  var ventas=await dbGetAll('ventas');
+  var mesFiltro=document.getElementById('filtro-mes').value;
+  var dias={};
+  ventas.forEach(function(v){
+    var f=new Date(v.fecha);
+    var dia=f.toLocaleDateString('es-MX',{year:'numeric',month:'2-digit',day:'2-digit'});
+    var mesKey=f.getFullYear()+'-'+String(f.getMonth()+1).padStart(2,'0');
+    if (mesFiltro&&mesKey!==mesFiltro) return;
+    if (!dias[dia]) dias[dia]={fecha:f,ventas:[],total:0,efectivo:0,tarjeta:0,transferencia:0};
+    dias[dia].ventas.push(v); dias[dia].total+=parseFloat(v.total);
+    dias[dia][v.metodo]=(dias[dia][v.metodo]||0)+parseFloat(v.total);
+  });
+  var entradas=Object.entries(dias).sort(function(a,b){return b[1].fecha-a[1].fecha;});
+  var totalGlobal=entradas.reduce(function(s,e){return s+e[1].total;},0);
+  var txGlobal=entradas.reduce(function(s,e){return s+e[1].ventas.length;},0);
+  var diasConVenta=entradas.length;
+  var promDia=diasConVenta>0?totalGlobal/diasConVenta:0;
+  document.getElementById('reporte-resumen').innerHTML=
+    '<div style="background:linear-gradient(135deg,#e94560,#c73652);color:white;border-radius:10px;padding:16px 20px;">' +
+      '<div style="font-size:.8rem;opacity:.85;">Total Vendido</div><div style="font-size:1.6rem;font-weight:700;">$'+totalGlobal.toFixed(2)+'</div></div>' +
+    '<div style="background:linear-gradient(135deg,#27ae60,#1e8449);color:white;border-radius:10px;padding:16px 20px;">' +
+      '<div style="font-size:.8rem;opacity:.85;">Transacciones</div><div style="font-size:1.6rem;font-weight:700;">'+txGlobal+'</div></div>' +
+    '<div style="background:linear-gradient(135deg,#2980b9,#1a5276);color:white;border-radius:10px;padding:16px 20px;">' +
+      '<div style="font-size:.8rem;opacity:.85;">Dias con ventas</div><div style="font-size:1.6rem;font-weight:700;">'+diasConVenta+'</div></div>' +
+    '<div style="background:linear-gradient(135deg,#8e44ad,#6c3483);color:white;border-radius:10px;padding:16px 20px;">' +
+      '<div style="font-size:.8rem;opacity:.85;">Promedio por dia</div><div style="font-size:1.6rem;font-weight:700;">$'+promDia.toFixed(2)+'</div></div>';
+  var tbody=document.getElementById('tabla-reporte');
+  if (!entradas.length){tbody.innerHTML='<tr><td colspan="7" style="text-align:center;color:#999;padding:24px;">Sin ventas en el periodo</td></tr>';return;}
+  var hoy=new Date().toLocaleDateString('es-MX',{year:'numeric',month:'2-digit',day:'2-digit'});
+  tbody.innerHTML=entradas.map(function(entry){
+    var dia=entry[0]; var d=entry[1];
+    var esHoy=dia===hoy;
+    return '<tr style="'+(esHoy?'background:#fff8f0;':'')+'">' +
+      '<td><span style="font-weight:600;">'+dia+'</span>'+(esHoy?'<span class="badge badge-green" style="margin-left:6px;">Hoy</span>':'')+'</td>' +
+      '<td style="text-align:center;">'+d.ventas.length+'</td>' +
+      '<td style="text-align:center;color:#27ae60;">'+(d.efectivo>0?'$'+d.efectivo.toFixed(2):'-')+'</td>' +
+      '<td style="text-align:center;color:#2980b9;">'+(d.tarjeta>0?'$'+d.tarjeta.toFixed(2):'-')+'</td>' +
+      '<td style="text-align:center;color:#8e44ad;">'+(d.transferencia>0?'$'+d.transferencia.toFixed(2):'-')+'</td>' +
+      '<td style="text-align:right;font-weight:700;color:#e94560;">$'+d.total.toFixed(2)+'</td>' +
+      '<td style="text-align:center;">' +
+        '<button class="btn btn-info" style="font-size:.75rem;padding:4px 10px;margin-right:4px;" onclick="verDetalleDia(\''+dia+'\')">&#128269; Ver</button>' +
+        '<button class="btn btn-danger" style="font-size:.75rem;padding:4px 8px;" onclick="borrarVentasDia(\''+dia+'\')">&#128465;</button>' +
+      '</td>' +
+    '</tr>';
+  }).join('');
+}
+async function verDetalleDia(dia) {
+  var ventas=await dbGetAll('ventas');
+  var ml={efectivo:'&#128181; Efectivo',tarjeta:'&#128179; Tarjeta',transferencia:'&#128257; Transf.'};
+  var del_dia=ventas.filter(function(v){
+    return new Date(v.fecha).toLocaleDateString('es-MX',{year:'numeric',month:'2-digit',day:'2-digit'})===dia;
+  }).sort(function(a,b){return new Date(b.fecha)-new Date(a.fecha);});
+  document.getElementById('modal-dia-titulo').textContent='Ventas del '+dia;
+  document.getElementById('modal-dia-content').innerHTML=del_dia.map(function(v){
+    var h=new Date(v.fecha).toLocaleTimeString('es-MX',{hour:'2-digit',minute:'2-digit'});
+    var items=v.items?v.items.map(function(i){return i.nombre+' x'+i.cantidad+' = $'+(parseFloat(i.precio)*i.cantidad).toFixed(2);}).join(' | '):'';
+    return '<div style="border:1px solid #eee;border-radius:8px;padding:12px 14px;margin-bottom:10px;">' +
+      '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">' +
+        '<span style="font-weight:600;">Ticket #'+String(v.id).padStart(6,'0')+' &nbsp;&#183;&nbsp; '+h+'</span>' +
+        '<span style="font-weight:700;color:#e94560;">$'+parseFloat(v.total).toFixed(2)+'</span>' +
+      '</div>' +
+      '<div style="font-size:.82rem;color:#666;margin-bottom:4px;">'+(ml[v.metodo]||v.metodo)+(v.usuario_nombre?' � '+v.usuario_nombre:'')+'</div>' +
+      '<div style="font-size:.82rem;">'+items+'</div>' +
+      '<button class="btn btn-info" style="font-size:.72rem;padding:3px 10px;margin-top:8px;" onclick=\'mostrarTicket('+JSON.stringify(v).replace(/'/g,"&#39;")+')\'> &#128424; Ticket</button>' +
+    '</div>';
+  }).join('');
+  document.getElementById('modal-dia').style.display='flex';
+}
+
+// ===== CIERRE DE CAJA =====
+var _cajaInterval = null;
+async function renderCaja() {
+  var hoy = new Date().toLocaleDateString('es-MX',{year:'numeric',month:'2-digit',day:'2-digit'});
+  document.getElementById('caja-fecha').textContent = hoy;
+  await actualizarResumenCaja();
+  if (_cajaInterval) clearInterval(_cajaInterval);
+  _cajaInterval = setInterval(actualizarResumenCaja, 30000);
+}
+async function actualizarResumenCaja() {
+  var data = await fetch('api/caja.php?action=resumen&usuario_id='+sesion.id+'&rol='+sesion.rol).then(function(r){return r.json();}).catch(function(){return {total_sistema:0,total_efectivo_sistema:0,tarjeta:0,transferencia:0,num_tx:0,cierre:null};});
+  var numTx = data.num_tx || 0;
+  var tarjeta = data.tarjeta || 0;
+  var transferencia = data.transferencia || 0;
+  var hora = new Date().toLocaleTimeString('es-MX',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
+  document.getElementById('caja-resumen-cards').innerHTML =
+    '<div style="background:linear-gradient(135deg,#1a1a2e,#16213e);color:white;border-radius:10px;padding:16px 20px;">' +
+      '<div style="font-size:.8rem;opacity:.8;">Total vendido hoy</div>' +
+      '<div style="font-size:1.5rem;font-weight:700;">$' + data.total_sistema.toFixed(2) + '</div>' +
+      '<div style="font-size:.78rem;opacity:.7;margin-top:4px;">' + numTx + ' transaccion(es)</div>' +
+    '</div>' +
+    '<div style="background:linear-gradient(135deg,#27ae60,#1e8449);color:white;border-radius:10px;padding:16px 20px;">' +
+      '<div style="font-size:.8rem;opacity:.8;">Efectivo esperado en caja</div>' +
+      '<div style="font-size:1.5rem;font-weight:700;">$' + data.total_efectivo_sistema.toFixed(2) + '</div>' +
+    '</div>' +
+    '<div style="background:linear-gradient(135deg,#2980b9,#1a5276);color:white;border-radius:10px;padding:16px 20px;">' +
+      '<div style="font-size:.8rem;opacity:.8;">Tarjeta</div>' +
+      '<div style="font-size:1.5rem;font-weight:700;">$' + tarjeta.toFixed(2) + '</div>' +
+    '</div>' +
+    '<div style="background:linear-gradient(135deg,#8e44ad,#6c3483);color:white;border-radius:10px;padding:16px 20px;">' +
+      '<div style="font-size:.8rem;opacity:.8;">Transferencia</div>' +
+      '<div style="font-size:1.5rem;font-weight:700;">$' + transferencia.toFixed(2) + '</div>' +
+    '</div>' +
+    '<div style="grid-column:1/-1;background:#f8f9fa;border:1px solid #eee;border-radius:10px;padding:12px 20px;display:flex;align-items:center;gap:8px;">' +
+      '<span style="font-size:.8rem;color:#999;">&#128337; Actualizado: ' + hora + '</span>' +
+      '<button class="btn btn-info" style="font-size:.75rem;padding:4px 12px;margin-left:auto;" onclick="actualizarResumenCaja()">&#8635; Actualizar ahora</button>' +
+    '</div>';
+  if (data.cierre) {
+    document.getElementById('caja-ya-cerrada').style.display = 'block';
+    document.getElementById('caja-form').style.display = 'none';
+  } else {
+    document.getElementById('caja-ya-cerrada').style.display = 'none';
+    document.getElementById('caja-form').style.display = 'block';
+  }
+  var cierres = await fetch('api/caja.php').then(function(r){return r.json();}).catch(function(){return [];});
+  var misCierres = sesion.rol === 'admin' ? cierres : cierres.filter(function(c){return c.usuario_id == sesion.id;});
+  if (misCierres.length > 0) {
+    document.getElementById('card-historial-caja').style.display = 'block';
+    _cierresCache = cierres;
+    document.getElementById('tabla-cierres').innerHTML = misCierres.map(function(c) {
+      var dif = c.diferencia;
+      var difColor = dif < 0 ? '#e74c3c' : dif > 0 ? '#f39c12' : '#27ae60';
+      var difLabel = dif < 0 ? 'Falta $'+Math.abs(dif).toFixed(2) : dif > 0 ? 'Sobra $'+dif.toFixed(2) : 'Cuadra';
+      return '<tr>' +
+        '<td>'+c.fecha+'</td>' +
+        '<td>'+(c.usuario_nombre||'-')+'</td>' +
+        '<td>$'+c.total_efectivo_sistema.toFixed(2)+'</td>' +
+        '<td>$'+c.monto_contado.toFixed(2)+'</td>' +
+        '<td style="font-weight:700;color:'+difColor+';">'+difLabel+'</td>' +
+        '<td><span class="badge '+(c.estado==='revisado'?'badge-green':'badge-red')+'">'+(c.estado==='revisado'?'Revisado':'Pendiente')+'</span></td>' +
+        '<td><button class="btn btn-info" style="font-size:.75rem;padding:4px 10px;margin-right:4px;" onclick="verCierre('+c.id+')">&#128269; Ver</button>' +
+        (sesion.rol==='admin'?'<button class="btn btn-danger" style="font-size:.75rem;padding:4px 8px;" onclick="borrarCierre('+c.id+')">&#128465;</button>':'') +
+        '</td>' +
+      '</tr>';
+    }).join('');
+  } else {
+    document.getElementById('card-historial-caja').style.display = 'none';
+  }
+}
+async function cerrarCaja() {
+  var monto = parseFloat(document.getElementById('caja-monto').value);
+  if (isNaN(monto) || monto < 0) { alert('Ingresa el monto contado en caja.'); return; }
+  var nota = document.getElementById('caja-nota').value.trim();
+  fetch('api/caja.php', {
+    method: 'POST', headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({usuario_id:sesion.id,monto_contado:monto,nota:nota,hora_inicio:sesion.horaInicio||'',rol:sesion.rol})
+  }).then(function(r){return r.json();}).then(function(res){
+    var dif = res.diferencia;
+    var msg = dif===0?'Caja cuadra perfectamente.':dif>0?'Sobran $'+dif.toFixed(2)+' en caja.':'Faltan $'+Math.abs(dif).toFixed(2)+' en caja.';
+    alert('Cierre registrado.\nHora de fin: '+(res.hora_fin||'')+'\n'+msg);
+    renderCaja();
+  });
+}
+async function reabrirCaja() {
+  if (!confirm('Esto eliminara el cierre de hoy y podras registrar uno nuevo. Continuar?')) return;
+  await fetch('api/caja.php?action=reabrir&usuario_id='+sesion.id,{method:'DELETE'}).then(function(r){return r.json();});
+  document.getElementById('caja-monto').value='';
+  document.getElementById('caja-nota').value='';
+  _cierresCache=[];
+  renderCaja();
+}
+async function borrarCierre(id) {
+  if (!confirm('Borrar este cierre de caja?')) return;
+  await fetch('api/caja.php?action=borrar_id&id='+id,{method:'DELETE'}).then(function(r){return r.json();});
+  _cierresCache=[];
+  renderCaja();
+}
+var _cierresCache = [];
+async function verCierre(id) {
+  if (!_cierresCache.length) _cierresCache = await fetch('api/caja.php').then(function(r){return r.json();});
+  var c = _cierresCache.find(function(x){return x.id==id;});
+  if (!c) return;
+  var dif = c.diferencia;
+  var difColor = dif<0?'#e74c3c':dif>0?'#f39c12':'#27ae60';
+  var difLabel = dif<0?'Falta $'+Math.abs(dif).toFixed(2):dif>0?'Sobra $'+dif.toFixed(2):'Cuadra perfectamente';
+  var html =
+    '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px;">' +
+      '<div style="background:#f8f9fa;border-radius:8px;padding:12px;"><div style="font-size:.8rem;color:#666;">Fecha</div><div style="font-weight:600;">'+c.fecha+'</div></div>' +
+      '<div style="background:#f8f9fa;border-radius:8px;padding:12px;"><div style="font-size:.8rem;color:#666;">Vendedor</div><div style="font-weight:600;">'+(c.usuario_nombre||'-')+'</div></div>' +
+      (sesion.rol==='admin' ? '<div style="background:#f8f9fa;border-radius:8px;padding:12px;"><div style="font-size:.8rem;color:#666;">Hora inicio</div><div style="font-weight:600;">'+(c.hora_inicio||'--')+'</div></div>' : '') +
+      (sesion.rol==='admin' ? '<div style="background:#f8f9fa;border-radius:8px;padding:12px;"><div style="font-size:.8rem;color:#666;">Hora fin</div><div style="font-weight:600;">'+(c.hora_fin||'--')+'</div></div>' : '') +
+      '<div style="background:#f8f9fa;border-radius:8px;padding:12px;"><div style="font-size:.8rem;color:#666;">Efectivo esperado</div><div style="font-weight:600;">$'+c.total_efectivo_sistema.toFixed(2)+'</div></div>' +
+      '<div style="background:#f8f9fa;border-radius:8px;padding:12px;"><div style="font-size:.8rem;color:#666;">Monto contado</div><div style="font-weight:600;">$'+c.monto_contado.toFixed(2)+'</div></div>' +
+    '</div>' +
+    '<div style="background:#f0f0f0;border-radius:8px;padding:14px;text-align:center;font-size:1.1rem;font-weight:700;color:'+difColor+';margin-bottom:14px;">'+difLabel+'</div>' +
+    '<div style="margin-bottom:12px;"><div style="font-size:.85rem;font-weight:600;margin-bottom:4px;">Nota del vendedor:</div>' +
+      '<div style="background:#fffbf0;border:1px solid #f0e0a0;border-radius:6px;padding:10px;font-size:.88rem;">'+(c.nota||'Sin nota')+'</div></div>';
+  if (sesion.rol==='admin') {
+    html+='<div style="margin-bottom:12px;">' +
+      '<div style="font-size:.85rem;font-weight:600;margin-bottom:4px;">Nota del administrador:</div>' +
+      '<textarea id="admin-nota-input" rows="3" style="width:100%;padding:10px;border:1px solid #ddd;border-radius:6px;font-size:.88rem;">'+(c.nota_admin||'')+'</textarea>' +
+      '</div><div style="display:flex;gap:8px;">' +
+      '<button class="btn btn-success" onclick="guardarRevision('+c.id+',\'revisado\')">&#9989; Marcar Revisado</button>' +
+      '<button class="btn btn-warning" onclick="guardarRevision('+c.id+',\'pendiente\')">&#128336; Pendiente</button>' +
+      '</div>';
+  } else {
+    html+='<div style="margin-bottom:12px;"><div style="font-size:.85rem;font-weight:600;margin-bottom:4px;">Nota del administrador:</div>' +
+      '<div style="background:#f0f8ff;border:1px solid #b0d0f0;border-radius:6px;padding:10px;font-size:.88rem;">'+(c.nota_admin||'Sin nota aun')+'</div></div>';
+  }
+  document.getElementById('modal-cierre-content').innerHTML = html;
+  document.getElementById('modal-cierre').style.display = 'flex';
+}
+async function guardarRevision(id, estado) {
+  var nota_admin = document.getElementById('admin-nota-input')?document.getElementById('admin-nota-input').value:'';
+  await fetch('api/caja.php',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:id,nota_admin:nota_admin,estado:estado})});
+  _cierresCache=[];
+  document.getElementById('modal-cierre').style.display='none';
+  renderCaja();
+}
+
+// ===== USUARIOS =====
+async function renderUsuarios() {
+  var users=await fetch(API.usuarios).then(function(r){return r.json();}).catch(function(){return [];});
+  if (users.length===0) {
+    document.getElementById('tabla-usuarios').innerHTML='<tr><td colspan="5" style="text-align:center;color:#999;padding:20px;">Sin usuarios</td></tr>';
+  } else {
+    document.getElementById('tabla-usuarios').innerHTML=users.map(function(u){
+      var btns='<button class="btn btn-info" style="font-size:.75rem;padding:4px 10px;margin-right:4px;" onclick="editarUsuario('+u.id+')">&#9998; Editar</button>' +
+        '<button class="btn btn-warning" style="font-size:.75rem;padding:4px 10px;margin-right:4px;" onclick="resetearPassword('+u.id+',\''+u.nombre.replace(/'/g,"\\'")+'\')" >&#128273; Reset</button>' +
+        (u.usuario!=='admin'?'<button class="btn btn-danger" onclick="eliminarUsuario('+u.id+')">&#128465;</button>':'');
+      return '<tr>' +
+        '<td>'+u.nombre+'</td><td>'+u.usuario+'</td>' +
+        '<td><span class="badge badge-blue">'+u.rol+'</span></td>' +
+        '<td><span class="badge '+(u.activo=='1'?'badge-green':'badge-red')+'">'+(u.activo=='1'?'Activo':'Inactivo')+'</span></td>' +
+        '<td>'+btns+'</td></tr>';
+    }).join('');
+  }
+  _usersCache = users;
+}
+var _usersCache=[];
+async function editarUsuario(id) {
+  if (!_usersCache.length) _usersCache=await fetch(API.usuarios).then(function(r){return r.json();});
+  var u=_usersCache.find(function(x){return x.id==id;}); if (!u) return;
+  document.getElementById('usr-id').value=u.id; document.getElementById('usr-nombre').value=u.nombre;
+  document.getElementById('usr-usuario').value=u.usuario; document.getElementById('usr-password').value='';
+  document.getElementById('usr-rol').value=u.rol; document.getElementById('usr-activo').value=u.activo;
+  document.getElementById('btn-guardar-usr').textContent='Actualizar Usuario';
+  document.getElementById('btn-guardar-usr').style.background='#f39c12';
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+async function guardarUsuario() {
+  var nombre=document.getElementById('usr-nombre').value.trim();
+  var usuario=document.getElementById('usr-usuario').value.trim();
+  if (!nombre||!usuario){alert('Nombre y usuario son requeridos.');return;}
+  var idVal=document.getElementById('usr-id').value;
+  var data={nombre:nombre,usuario:usuario,password:document.getElementById('usr-password').value,
+    rol:document.getElementById('usr-rol').value,activo:document.getElementById('usr-activo').value};
+  if (idVal) data.id=parseInt(idVal);
+  var res=await fetch(API.usuarios,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)}).then(function(r){return r.json();});
+  if (res.error){alert(res.error);return;}
+  cancelarUsuario(); renderUsuarios();
+}
+async function eliminarUsuario(id) {
+  if (!confirm('Eliminar este usuario?')) return;
+  await dbDelete('usuarios',id); _usersCache=[]; renderUsuarios();
+}
+async function resetearPassword(id, nombre) {
+  var nueva = prompt('Nueva contrasena para '+nombre+':');
+  if (!nueva || nueva.trim()==='') return;
+  if (nueva.length < 4) { alert('La contrasena debe tener al menos 4 caracteres.'); return; }
+  var res = await fetch(API.usuarios,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:id,password:nueva,_solo_password:true})}).then(function(r){return r.json();});
+  if (res.error){alert(res.error);return;}
+  alert('Contrasena de '+nombre+' actualizada correctamente.');
+}
+function cancelarUsuario() {
+  ['usr-id','usr-nombre','usr-usuario','usr-password'].forEach(function(id){document.getElementById(id).value='';});
+  document.getElementById('usr-rol').value='vendedor'; document.getElementById('usr-activo').value='1'; _usersCache=[];
+  document.getElementById('btn-guardar-usr').textContent='Guardar Usuario';
+  document.getElementById('btn-guardar-usr').style.background='#e94560';
+}
+
+function imprimirCodigosGenerados() {
+  var cards = document.getElementById('lista-codigos-generados').innerHTML;
+  var win = window.open('','_blank','width=800,height=600');
+  win.document.write('<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Codigos de Barras</title>' +
+    '<style>body{font-family:sans-serif;padding:20px;}h2{color:#1a1a2e;margin-bottom:16px;}' +
+    '.grid{display:flex;flex-wrap:wrap;gap:12px;}' +
+    '@media print{button{display:none;}}</style></head><body>' +
+    '<h2>Codigos de Barras � Tienda la Esquina</h2>' +
+    '<div class="grid">'+cards+'</div>' +
+    '<br><button onclick="window.print()">Imprimir</button>' +
+    '</body></html>');
+  win.document.close();
+}
+
+function imprimirUnCodigo(id) {
+  var card = document.getElementById('barcode-card-'+id);
+  if (!card) return;
+  var contenido = card.innerHTML;
+  var win = window.open('','_blank','width=400,height=300');
+  win.document.write('<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Codigo</title>' +
+    '<style>body{font-family:sans-serif;padding:20px;text-align:center;}button{margin-top:10px;}@media print{button{display:none;}}</style></head><body>' +
+    contenido +
+    '<br><button onclick="window.print()">Imprimir</button>' +
+    '</body></html>');
+  win.document.close();
+}
+
+async function borrarCodigoGenerado(id) {
+  if (!confirm('Borrar este producto y su codigo generado?')) return;
+  await dbDelete('productos', id);
+  _prodsCache = [];
+  renderProductos();
+}
+
+// ===== SCAN RELAY (laptop escucha al celular) =====
+var _scanRelayInterval = null;
+var _scanRelayId = 'cobro_laptop';
+
+function iniciarScanRelay() {
+  if (_scanRelayInterval) clearInterval(_scanRelayInterval);
+  var statusEl = document.getElementById('scan-relay-status');
+  if (statusEl) statusEl.style.display = 'inline';
+  _scanRelayInterval = setInterval(async function() {
+    try {
+      if (!sesion) return;
+      var res = await fetch('api/scan_relay.php').then(function(r){return r.json();}).catch(function(){return {codigo:null};});
+      if (res.codigo) {
+        var codigo = res.codigo;
+        _busquedaCache = await dbGetAll('productos');
+        var p = _busquedaCache.find(function(x){
+          var c1 = (x.codigo||'').trim().replace(/^0+/,'');
+          var c2 = codigo.trim().replace(/^0+/,'');
+          return c1 === c2;
+        });
+        if (p) {
+          var stock = parseInt(p.stock)||0;
+          var existe = carrito.find(function(c){return c.id==p.id && !c.esCombo;});
+          if (existe) { existe.cantidad += 1; } else { carrito.push({id:p.id,nombre:p.nombre,precio:parseFloat(p.precio),cantidad:1,stock:stock}); }
+          renderCarrito();
+          var buscarEl = document.getElementById('buscar');
+          buscarEl.value = '? ' + p.nombre;
+          buscarEl.style.background = '#d5f5e3';
+          setTimeout(function(){ buscarEl.value=''; buscarEl.style.background=''; }, 2000);
+        } else {
+          var buscarEl = document.getElementById('buscar');
+          buscarEl.value = '? No encontrado: ' + codigo;
+          buscarEl.style.background = '#fde8e8';
+          setTimeout(function(){ buscarEl.value=''; buscarEl.style.background=''; }, 3000);
+        }
+      }
+    } catch(e) { /* ignorar errores del relay */ }
+  }, 1000);
+}
+
+function abrirScannerCobro() {
+  // Abrir scanner en nueva pesta�a con modo cobro y el mismo sesion_id
+  var url = 'scanner.html?modo=cobro&sid=' + _scanRelayId;
+  window.open(url, '_blank');
+}
+
+var _listaCompras = JSON.parse(localStorage.getItem('lista_compras')||'[]');
+
+function guardarListaCompras() {
+  localStorage.setItem('lista_compras', JSON.stringify(_listaCompras));
+}
+function agregarItemCompra() {
+  var producto = document.getElementById('compra-producto').value.trim();
+  if (!producto) { alert('Escribe el nombre del producto.'); return; }
+  var cantidad = parseInt(document.getElementById('compra-cantidad').value)||1;
+  var unidad   = document.getElementById('compra-unidad').value;
+  var costo    = parseFloat(document.getElementById('compra-costo').value)||0;
+  var ganancia = parseFloat(document.getElementById('compra-ganancia').value)||0;
+  var nota     = document.getElementById('compra-nota').value.trim();
+  // Precio sugerido por unidad = (costo / cantidad) * (1 + ganancia/100)
+  var precioCosto = cantidad > 0 && costo > 0 ? costo / cantidad : 0;
+  var precioSugerido = precioCosto > 0 ? precioCosto * (1 + ganancia / 100) : 0;
+  _listaCompras.push({ id: Date.now(), producto: producto, cantidad: cantidad, unidad: unidad,
+    costo: costo, ganancia: ganancia, precioSugerido: precioSugerido, nota: nota, comprado: false });
+  guardarListaCompras();
+  document.getElementById('compra-producto').value='';
+  document.getElementById('compra-cantidad').value='1';
+  document.getElementById('compra-costo').value='';
+  document.getElementById('compra-nota').value='';
+  renderListaCompras();
+}
+function toggleComprado(id) {
+  var item = _listaCompras.find(function(x){return x.id===id;});
+  if (item) { item.comprado = !item.comprado; guardarListaCompras(); renderListaCompras(); }
+}
+function eliminarItemCompra(id) {
+  _listaCompras = _listaCompras.filter(function(x){return x.id!==id;});
+  guardarListaCompras(); renderListaCompras();
+}
+function borrarListaCompras() {
+  if (!confirm('Borrar toda la lista de compras?')) return;
+  _listaCompras = []; guardarListaCompras(); renderListaCompras();
+}
+function renderListaCompras() {
+  var tbody = document.getElementById('tabla-compras');
+  if (!tbody) return;
+  if (!_listaCompras.length) {
+    tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;color:#999;padding:20px;">Lista vac�a</td></tr>';
+    return;
+  }
+  tbody.innerHTML = _listaCompras.map(function(item) {
+    var costoStr = item.costo > 0 ? '$' + item.costo.toFixed(2) : '-';
+    var sugeridoStr = item.precioSugerido > 0
+      ? '<span style="color:#27ae60;font-weight:700;">$' + item.precioSugerido.toFixed(2) + '</span>' +
+        '<span style="font-size:.72rem;color:#999;"> ('+item.ganancia+'% ganancia)</span>' +
+        '<br><button class="btn btn-success" style="font-size:.7rem;padding:3px 8px;margin-top:4px;" onclick="aplicarPrecioProducto(\''+item.producto.replace(/'/g,"\\'")+'\',' + item.precioSugerido + ')">&#10003; Aplicar al producto</button>'
+      : '-';
+    return '<tr style="'+(item.comprado?'opacity:.5;text-decoration:line-through;':'')+'">' +
+      '<td style="font-weight:600;">'+item.producto+'</td>' +
+      '<td>'+item.cantidad+'</td>' +
+      '<td>'+item.unidad+'</td>' +
+      '<td>'+costoStr+'</td>' +
+      '<td>'+sugeridoStr+'</td>' +
+      '<td style="color:#666;font-size:.85rem;">'+(item.nota||'-')+'</td>' +
+      '<td><span onclick="toggleComprado('+item.id+')" style="cursor:pointer;" class="badge '+(item.comprado?'badge-green':'badge-red')+'">'+(item.comprado?'? Comprado':'Pendiente')+'</span></td>' +
+      '<td><button class="btn btn-danger" onclick="eliminarItemCompra('+item.id+')">&#128465;</button></td>' +
+    '</tr>';
+  }).join('');
+}
+async function aplicarPrecioProducto(nombreBuscar, precio) {
+  var prods = await dbGetAll('productos');
+  var coincidencias = prods.filter(function(p){
+    return p.nombre.toLowerCase().includes(nombreBuscar.toLowerCase());
+  });
+  if (coincidencias.length === 0) {
+    alert('No se encontr� ning�n producto con el nombre "' + nombreBuscar + '" en el inventario.\nAgr�galo primero en la secci�n Productos.');
+    return;
+  }
+  var prod;
+  if (coincidencias.length === 1) {
+    prod = coincidencias[0];
+  } else {
+    var opciones = coincidencias.map(function(p,i){ return (i+1)+'. '+p.nombre+' (precio actual: $'+parseFloat(p.precio).toFixed(2)+')'; }).join('\n');
+    var sel = parseInt(prompt('Se encontraron varios productos:\n'+opciones+'\n\n�Cu�l quieres actualizar? (escribe el n�mero)'));
+    if (!sel || sel < 1 || sel > coincidencias.length) return;
+    prod = coincidencias[sel-1];
+  }
+  if (!confirm('Actualizar precio de "'+prod.nombre+'" a $'+precio.toFixed(2)+'?')) return;
+  prod.precio = precio;
+  await dbPut('productos', prod);
+  alert('Precio de "'+prod.nombre+'" actualizado a $'+precio.toFixed(2));
+}
+function imprimirListaCompras() {
+  var todos = _listaCompras;
+  var html = '<html><head><title>Lista de Compras</title>' +
+    '<style>body{font-family:sans-serif;padding:20px;max-width:500px;margin:0 auto;}h2{color:#1a1a2e;}table{width:100%;border-collapse:collapse;}th{background:#1a1a2e;color:white;padding:8px;}td{padding:7px;border-bottom:1px solid #eee;}.done{text-decoration:line-through;opacity:.5;}@media print{button{display:none;}}</style>' +
+    '</head><body>' +
+    '<h2>&#128722; Lista de Compras � Tienda la Esquina</h2>' +
+    '<p style="color:#666;font-size:.85rem;">'+new Date().toLocaleDateString('es-MX')+'</p>' +
+    '<table><thead><tr><th>Producto</th><th>Cantidad</th><th>Unidad</th><th>Nota</th></tr></thead><tbody>' +
+    todos.map(function(i){
+      return '<tr class="'+(i.comprado?'done':'')+'"><td>'+i.producto+'</td><td>'+i.cantidad+'</td><td>'+i.unidad+'</td><td>'+(i.nota||'')+'</td></tr>';
+    }).join('') +
+    '</tbody></table><br><button onclick="window.print()">Imprimir</button></body></html>';
+  var win = window.open('','_blank','width=600,height=700');
+  win.document.write(html); win.document.close();
+}
+function guardarPDFCompras() {
+  var todos = _listaCompras;
+  if (!todos.length) { alert('La lista est� vac�a.'); return; }
+  // Construir contenido como texto plano descargable en HTML con print-to-pdf hint
+  var fecha = new Date().toLocaleDateString('es-MX');
+  var filas = todos.map(function(i){
+    return '<tr style="'+(i.comprado?'text-decoration:line-through;opacity:.5;':'')+'">'+
+      '<td style="padding:7px 10px;border-bottom:1px solid #eee;">'+(i.comprado?'? ':'')+''+i.producto+'</td>'+
+      '<td style="padding:7px 10px;border-bottom:1px solid #eee;text-align:center;">'+i.cantidad+'</td>'+
+      '<td style="padding:7px 10px;border-bottom:1px solid #eee;">'+i.unidad+'</td>'+
+      '<td style="padding:7px 10px;border-bottom:1px solid #eee;">'+(i.costo>0?'$'+i.costo.toFixed(2):'-')+'</td>'+
+      '<td style="padding:7px 10px;border-bottom:1px solid #eee;color:#27ae60;font-weight:700;">'+(i.precioSugerido>0?'$'+i.precioSugerido.toFixed(2)+' ('+i.ganancia+'%)':'-')+'</td>'+
+      '<td style="padding:7px 10px;border-bottom:1px solid #eee;color:#666;">'+(i.nota||'-')+'</td>'+
+    '</tr>';
+  }).join('');
+  var html = '<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Lista de Compras</title>'+
+    '<style>'+
+    'body{font-family:Arial,sans-serif;padding:30px;color:#333;}'+
+    'h2{color:#1a1a2e;margin-bottom:4px;}'+
+    'p{color:#999;font-size:13px;margin-bottom:20px;}'+
+    'table{width:100%;border-collapse:collapse;}'+
+    'th{background:#1a1a2e;color:white;padding:9px 10px;text-align:left;}'+
+    '</style></head><body>'+
+    '<h2>?? Lista de Compras � Tienda la Esquina</h2>'+
+    '<p>Generado: '+fecha+'</p>'+
+    '<table><thead><tr><th>Producto</th><th>Cantidad</th><th>Unidad</th><th>Costo total</th><th>Precio sugerido/u</th><th>Nota</th></tr></thead>'+
+    '<tbody>'+filas+'</tbody></table>'+
+    '</body></html>';
+  var blob = new Blob([html], {type:'text/html'});
+  var url  = URL.createObjectURL(blob);
+  var a    = document.createElement('a');
+  a.href     = url;
+  a.download = 'lista-compras-'+fecha.replace(/\//g,'-')+'.html';
+  a.click();
+  URL.revokeObjectURL(url);
+}
+</script>
+</body>
+</html>
